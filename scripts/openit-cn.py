@@ -54,7 +54,35 @@ def restart(sha):
     raise RuntimeError('国内站验收超时')
 
 request = sys.stdin.buffer
-sha, digest = request.readline(120).decode().strip().split()
+header = request.readline(160).decode().strip().split()
+if len(header) == 3:
+    action, sha, digest = header
+    check(re.fullmatch('[a-f0-9]{40}', sha))
+    # 固定审核过的程序摘要。发布密钥不能指定路径、替换入口或执行任意代码。
+    check(digest == 'bbcb82f28299df7ffc9288933b22238316b93dc054a3b45ca95e0522d68dcbfa')
+    policy = state / 'retention.py'
+    active = state / 'retention-active'
+    if action == 'promote':
+        code = request.read(65536)
+        check(hashlib.sha256(code).hexdigest() == digest)
+        compile(code, str(policy), 'exec')
+        Path('policy.tmp').write_bytes(code)
+        os.replace('policy.tmp', policy)
+        Path('active.tmp').write_text(sha + ' ' + digest)
+        os.replace('active.tmp', active)
+    check(action in ('promote', 'status', 'plan', 'accept'))
+    check(not policy.is_symlink() and hashlib.sha256(policy.read_bytes()).hexdigest() == digest)
+    revision, installed = active.read_text().split()
+    check(installed == digest)
+    if action in ('promote', 'status'):
+        check(revision == sha)
+        print('active=' + revision + ' ' + installed)
+    else:
+        subprocess.run(['/usr/bin/python3', '-I', str(policy), action, sha], check=True, timeout=90)
+        print(action + '=' + sha)
+    sys.exit(0)
+
+sha, digest = header
 check(re.fullmatch('[a-f0-9]{40}', sha) and re.fullmatch('[a-f0-9]{64}', digest))
 data = request.read(100 * 1024 * 1024)
 check(hashlib.sha256(data).hexdigest() == digest)
