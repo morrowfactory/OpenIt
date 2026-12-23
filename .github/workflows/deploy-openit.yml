@@ -11,6 +11,10 @@ on:
         description: "仅核对当前进程、版本与上次恢复结果，不上传或安装"
         type: boolean
         default: false
+      frontend_only:
+        description: "仅发布零件云图 dist/public，保留在役后端、进程和 Cargo"
+        type: boolean
+        default: false
       cargo_only:
         description: "仅发布 Cargo 静态页面与求解器，不更改或重启后端"
         type: boolean
@@ -32,13 +36,17 @@ jobs:
     env:
       RELEASE_SHA: ${{ inputs.release_sha }}
       RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
-      SCOPE: ${{ inputs.cargo_only && 'cargo' || 'site' }}
+      SCOPE: ${{ inputs.frontend_only && 'frontend' || inputs.cargo_only && 'cargo' || 'site' }}
 
     steps:
       - name: Validate release SHA input
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "${{ inputs.frontend_only && inputs.cargo_only }}" == true ]]; then
+            echo '前端独立发布与 Cargo 独立发布不能同时选择' >&2
+            exit 1
+          fi
           if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "release_sha must be a 40-character lowercase commit SHA" >&2
             exit 1
@@ -98,7 +106,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          if [[ "$SCOPE" == cargo ]]; then
+          if [[ "$SCOPE" == frontend ]]; then
+            mkdir release/dist
+            cp -a dist/public release/dist/
+            test -s release/dist/public/index.html
+            echo "$RELEASE_SHA" > release/dist/public/frontend-release.txt
+          elif [[ "$SCOPE" == cargo ]]; then
             mkdir release/cargo release/scripts
             cp -a cargo/index.html cargo/assets cargo/solver release/cargo/
             cp scripts/cargo-release-check.mjs release/scripts/
@@ -107,8 +120,10 @@ jobs:
             cp package.json pnpm-lock.yaml pnpm-workspace.yaml ecosystem.config.cjs README.md LICENSE DEPLOYMENT.md release/
             if [[ -d patches ]]; then cp -a patches release/; fi
           fi
-          node scripts/cargo-release-check.mjs manifest release "$RELEASE_SHA"
-          node scripts/cargo-release-check.mjs verify-local release "$RELEASE_SHA"
+          if [[ "$SCOPE" != frontend ]]; then
+            node scripts/cargo-release-check.mjs manifest release "$RELEASE_SHA"
+            node scripts/cargo-release-check.mjs verify-local release "$RELEASE_SHA"
+          fi
           tar -C release -czf "openit-$RELEASE_SHA-$RUN_KEY.tar.gz" .
           sha256sum "openit-$RELEASE_SHA-$RUN_KEY.tar.gz" > "openit-$RELEASE_SHA-$RUN_KEY.tar.gz.sha256"
 
@@ -180,12 +195,17 @@ jobs:
             -i ~/.ssh/openit_deploy -p "$OPENIT_DEPLOY_PORT" "$OPENIT_DEPLOY_USER@$OPENIT_DEPLOY_HOST" \
             "bash -s -- apply '$RELEASE_SHA' '$RUN_KEY' '$SCOPE'" < scripts/cargo-release-install.sh
 
-      - name: Verify public HTTPS artifacts and Cargo behavior
+      - name: 核对公网版本与实际资源
         id: acceptance
         if: ${{ steps.install.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$SCOPE" == frontend ]]; then
+            node scripts/cargo-release-check.mjs verify-frontend release "$RELEASE_SHA" https://openit.cc
+            node scripts/cargo-release-check.mjs verify-frontend release "$RELEASE_SHA" https://www.openit.cc
+            exit 0
+          fi
           node scripts/cargo-release-check.mjs verify-public release "$RELEASE_SHA" https://openit.cc | tee cargo-acceptance-apex.json
           node scripts/cargo-release-check.mjs verify-public release "$RELEASE_SHA" https://www.openit.cc | tee cargo-acceptance-www.json
 

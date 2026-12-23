@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createManifest, verifyLocalRelease, verifyPublicRelease } from './cargo-release-check.mjs';
+import { createManifest, verifyLocalRelease, verifyPublicRelease, verifyFrontend } from './cargo-release-check.mjs';
 
 const repository = fileURLToPath(new URL('..', import.meta.url));
 const sha = 'a'.repeat(40), previousSha = 'b'.repeat(40);
@@ -55,6 +55,36 @@ test('public acceptance verifies canonical redirects, actual entry, all hashes a
     await assert.rejects(verifyLocalRelease(artifact, sha), /Local asset mismatch/);
   } finally {
     await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test('前端验收核对版本、入口、脚本、字体、模型和解析引擎，拒绝过期文件', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'openit-frontend-'));
+  try {
+    const files = {
+      '/healthz': '{"ok":true,"service":"openit"}',
+      '/frontend-release.txt': sha,
+      '/': '<link href="/assets/index-a.css"><script src="/assets/index-a.js"></script>',
+      '/assets/index-a.css': 'body{}',
+      '/assets/index-a.js': 'entry',
+      '/studio/drive.step': 'step',
+      '/assets/libredwg-parser-worker.js': 'parser',
+      '/assets/vendor/v1/occt-import-js/occt-import-js.wasm': 'wasm',
+      '/assets/vendor/v1/cad-data/fonts/noto-sans-sc-400.woff': 'font',
+    };
+    for (const [name, body] of Object.entries(files)) {
+      const file = path.join(root, 'dist/public', name === '/' ? 'index.html' : name);
+      await mkdir(path.dirname(file), {recursive:true});
+      await writeFile(file, body);
+    }
+    const verify = stale => verifyFrontend(root, sha, 'https://openit.cc', async address => {
+      const name = new URL(address).pathname;
+      return new Response(name === stale ? 'stale' : files[name]);
+    });
+    assert.equal((await verify()).verifiedAssets, 6);
+    for (const name of Object.keys(files)) await assert.rejects(verify(name));
+  } finally {
+    await rm(root, {recursive:true, force:true});
   }
 });
 
@@ -273,6 +303,45 @@ test('Linux atomic exchange, partial failure and public-acceptance rollback pres
     assert.equal(await readFile(path.join(web,'dist/index.js'),'utf8'),server);
     assert.equal(await readFile(failureFlag,'utf8'),'must never be consumed');
     await readFile(path.join(backups, `${sha}-100-4`, 'accepted'));
+
+    const frontSha = 'f'.repeat(40);
+    const frontRun = (action, key) => spawnSync('bash', [script, action, frontSha, key, 'frontend'],
+      {encoding:'utf8', timeout:30000});
+    const frontPackage = async (key, ...extra) => {
+      const archive = path.join(incoming, `openit-${frontSha}-${key}.tar.gz`);
+      success(spawnSync('tar', ['-C', artifact, '-czf', archive, './dist/public', ...extra]));
+      await writeFile(archive + '.sha256', `${digest(await readFile(archive))}  ${path.basename(archive)}
+`);
+    };
+    await mkdir(path.join(web, 'dist/public'));
+    await mkdir(path.join(artifact, 'dist/public'));
+    const homepage = path.join(web, 'dist/public/index.html');
+    await writeFile(homepage, '原首页');
+    await writeFile(path.join(artifact, 'dist/public/index.html'), '新首页');
+    await writeFile(path.join(artifact, 'dist/public/frontend-release.txt'), frontSha);
+    success(frontRun('preflight', '102-1'));
+    await frontPackage('102-1', './dist/index.js');
+    assert.notEqual(frontRun('apply','102-1').status, 0);
+    assert.equal(await readFile(homepage,'utf8'), '原首页');
+    await frontPackage('102-2');
+    success(frontRun('apply','102-2'));
+    assert.equal(await readFile(homepage,'utf8'), '新首页');
+    assert.notEqual(frontRun('preflight','102-3').status, 0);
+    assert.notEqual(spawnSync('bash',[script,'rollback',frontSha,'102-2','site']).status, 0);
+    success(frontRun('rollback','102-2'));
+    assert.equal(await readFile(homepage,'utf8'), '原首页');
+    await frontPackage('102-3');
+    success(frontRun('apply','102-3'));
+    success(frontRun('finalize','102-3'));
+    success(frontRun('cleanup','102-3'));
+    success(frontRun('preflight','102-4'));
+    assert.equal(await readFile(homepage,'utf8'), '新首页');
+    assert.equal((await readFile(path.join(web,'.deploy-sha'),'utf8')).trim(),sha);
+    assert.equal(await readFile(path.join(web,'dist/index.js'),'utf8'),server);
+    assert.equal(await readFile(path.join(web,'cargo/index.html'),'utf8'),'static release');
+    assert.equal(await readFile(failureFlag,'utf8'),'must never be consumed');
+    await readFile(path.join(backups, `${sha}-100-4`, 'accepted'));
+    await readFile(path.join(backups, `${staticSha}-101-2`, 'accepted'));
     await checkProtected();
   } finally {
     await rm(temporary, { recursive: true, force: true });

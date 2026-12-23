@@ -114,9 +114,8 @@ export async function verifyBehavior(moduleRoot) {
     renderedLargePlan: visibleCargo.length, palletCartons: 11, palletHeightMm: 1794 };
 }
 
-export async function verifyPublicRelease(releaseRoot, releaseSha, baseUrl, fetchImpl = fetch) {
+async function productionReader(baseUrl, releaseSha, fetchImpl) {
   assert.ok(['https://openit.cc', 'https://www.openit.cc'].includes(baseUrl), 'Only approved production HTTPS origins are accepted');
-  const manifest = await verifyLocalRelease(releaseRoot, releaseSha);
   const get = async pathname => {
     let url = new URL(`${baseUrl}${pathname}${pathname.includes('?') ? '&' : '?'}release=${releaseSha}`);
     for (let redirects = 0; redirects <= 4; redirects++) {
@@ -135,6 +134,30 @@ export async function verifyPublicRelease(releaseRoot, releaseSha, baseUrl, fetc
   const health = JSON.parse((await get('/healthz')).toString());
   assert.equal(health.ok, true);
   assert.equal(health.service, 'openit');
+  return get;
+}
+
+export async function verifyFrontend(releaseRoot, releaseSha, baseUrl, fetchImpl = fetch) {
+  const get = await productionReader(baseUrl, releaseSha, fetchImpl);
+  const root = path.join(releaseRoot, 'dist/public');
+  const html = await readFile(path.join(root, 'index.html'), 'utf8');
+  assert.equal((await get('/frontend-release.txt')).toString().trim(), releaseSha);
+  assert.equal(sha256(await get('/')), sha256(html), '首页与构建产物不一致');
+  const entries = [...html.matchAll(/(?:src|href)="(\/assets\/[A-Za-z0-9_.-]+\.(?:js|css))"/g)].map(m => m[1]);
+  assert.ok(entries.some(name => name.endsWith('.js')) && entries.some(name => name.endsWith('.css')));
+  const files = new Set([...entries, '/assets/libredwg-parser-worker.js',
+    '/assets/vendor/v1/occt-import-js/occt-import-js.wasm',
+    '/assets/vendor/v1/cad-data/fonts/noto-sans-sc-400.woff']);
+  for (const name of await readdir(path.join(root, 'studio'))) files.add('/studio/' + name);
+  for (const name of files) {
+    assert.equal(sha256(await get(name)), sha256(await readFile(path.join(root, name))), '公网资源不一致 ' + name);
+  }
+  return { origin: baseUrl, releaseSha, verifiedAssets: files.size };
+}
+
+export async function verifyPublicRelease(releaseRoot, releaseSha, baseUrl, fetchImpl = fetch) {
+  const get = await productionReader(baseUrl, releaseSha, fetchImpl);
+  const manifest = await verifyLocalRelease(releaseRoot, releaseSha);
   const publicManifest = JSON.parse((await get('/cargo/release.json')).toString());
   assert.deepEqual(publicManifest, manifest, 'Production manifest does not match the exact release');
   assert.equal(sha256(await get('/cargo/')), manifest.files['index.html'], 'Production Cargo entry is not the release index');
@@ -159,9 +182,10 @@ export async function verifyPublicRelease(releaseRoot, releaseSha, baseUrl, fetc
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   const [action, releaseRoot, releaseSha, baseUrl] = process.argv.slice(2);
-  assert.ok(releaseRoot && /^[0-9a-f]{40}$/.test(releaseSha ?? ''), 'Usage: cargo-release-check.mjs manifest|verify-local|verify-public RELEASE_ROOT SHA [HTTPS_ORIGIN]');
+  assert.ok(releaseRoot && /^[0-9a-f]{40}$/.test(releaseSha ?? ''), 'Usage: cargo-release-check.mjs manifest|verify-local|verify-public|verify-frontend RELEASE_ROOT SHA [HTTPS_ORIGIN]');
   const report = action === 'manifest' ? await createManifest(releaseRoot, releaseSha)
     : action === 'verify-local' ? await verifyLocalRelease(releaseRoot, releaseSha)
+    : action === 'verify-frontend' ? await verifyFrontend(releaseRoot, releaseSha, baseUrl)
     : action === 'verify-public' ? await verifyPublicRelease(releaseRoot, releaseSha, baseUrl)
     : assert.fail('Unknown release verification action');
   console.log(JSON.stringify(report));

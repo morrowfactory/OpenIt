@@ -9,7 +9,7 @@ ACTION="${1:?action required}"
 RELEASE_SHA="${2:?release SHA required}"
 RUN_KEY="${3:?GitHub run ID and attempt required}"
 SCOPE="${4:-site}"
-[[ "$SCOPE" == site || "$SCOPE" == cargo ]] || exit 2
+[[ "$SCOPE" == site || "$SCOPE" == cargo || "$SCOPE" == frontend ]] || exit 2
 [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ && "$RUN_KEY" =~ ^[0-9]+-[0-9]+$ ]] || exit 2
 case "$ACTION" in preflight|apply|rollback|finalize|cleanup|inventory) ;; *) exit 2 ;; esac
 
@@ -26,6 +26,10 @@ export PATH="$NODE_DIR:$PATH"
 SITE_UNITS=(dist scripts cargo package.json pnpm-lock.yaml pnpm-workspace.yaml ecosystem.config.cjs README.md LICENSE DEPLOYMENT.md)
 MANAGED=("${SITE_UNITS[@]}")
 if [[ "$SCOPE" == cargo ]]; then MANAGED=(cargo); fi
+if [[ "$SCOPE" == frontend ]]; then
+  MANAGED=(dist/public)
+  [[ -d "$WEB_ROOT/dist/public" && "$(realpath "$WEB_ROOT/dist/public")" == "$WEB_ROOT/dist/public" ]] || exit 2
+fi
 [[ -d "$WEB_ROOT" && "$(realpath "$WEB_ROOT")" == "$WEB_ROOT" ]] || { echo 'Unexpected production root' >&2; exit 2; }
 
 validate_archive() {
@@ -38,6 +42,10 @@ validate_archive() {
     name="${name#./}"
     [[ -z "$name" ]] && continue
     [[ "$name" != /* && "$name" != *../* && "$name" != '..' ]] || return 1
+    if [[ "$SCOPE" == frontend ]]; then
+      [[ "$name" == dist/ || "$name" == dist/public/* ]] || { echo '前端包超出 dist/public 范围' >&2; return 1; }
+      continue
+    fi
     top="${name%%/*}"
     if [[ "$SCOPE" == cargo && "$top" != cargo && "$name" != scripts/ && "$name" != scripts/cargo-release-check.mjs ]]; then
       echo 'Unexpected non-Cargo file in static release' >&2; return 1
@@ -64,7 +72,11 @@ cargo_revision() {
 # The site marker tracks the server. An independently served Cargo revision
 # must have an accepted static transaction against this server revision.
 preflight() {
-  local current backup site accepted=no base
+  local current backup site accepted=no base frontend="" frontend_ok=no
+  if [[ -f "$WEB_ROOT/dist/public/frontend-release.txt" ]]; then
+    frontend="$(cat "$WEB_ROOT/dist/public/frontend-release.txt")"
+    [[ "$frontend" =~ ^[0-9a-f]{40}$ ]] || return 1
+  fi
   local -a previous_units
   check_health
   site="$(cat "$WEB_ROOT/.deploy-sha")"
@@ -91,6 +103,7 @@ PYTHON
     [[ -f "$backup/previous-sha" && "$(cat "$backup/previous-sha")" == "$site" ]] || continue
     if [[ -f "$backup/accepted" ]]; then
       if [[ "${backup##*/}" == "$current"-* && -f "$backup/cargo-only" ]]; then accepted=yes; fi
+      if [[ "${backup##*/}" == "$frontend"-* && -f "$backup/frontend-only" ]]; then frontend_ok=yes; fi
       continue
     fi
     [[ -f "$backup/install-started" && ! -f "$backup/restored" ]] || continue
@@ -99,12 +112,14 @@ PYTHON
     [[ "$base" == "$current" ]] || continue
     previous_units=("${SITE_UNITS[@]}")
     if [[ -f "$backup/cargo-only" ]]; then previous_units=(cargo); fi
+    if [[ -f "$backup/frontend-only" ]]; then previous_units=(dist/public); fi
     (cd "$WEB_ROOT"; find "${previous_units[@]}" -type f -print0 | sort -z | xargs -0 sha256sum) | cmp - "$backup/code.sha256"
     echo 'Previous exchange returned all managed code to the recorded hashes.'
   done
   [[ "$accepted" == yes ]] || { echo 'No accepted Cargo revision for current site' >&2; return 1; }
+  [[ -z "$frontend" || "$frontend_ok" == yes ]] || { echo '前端版本没有已验收事务' >&2; return 1; }
   echo "Accepted site: $site, deployment scope: $SCOPE"
-  if [[ "$SCOPE" == cargo ]]; then return 0; fi
+  if [[ "$SCOPE" != site ]]; then return 0; fi
   python3 - "$WEB_ROOT" "$NODE_DIR" <<'PYTHON'
 import os, re, subprocess, sys
 from pathlib import Path
@@ -228,10 +243,23 @@ check_expected_patches() {
 }
 
 check_scope() {
-  if [[ "$SCOPE" == cargo ]]; then
-    [[ -f "$BACKUP_DIR/cargo-only" && "$(cat "$BACKUP_DIR/previous-sha")" == "$(cat "$WEB_ROOT/.deploy-sha")" ]]
+  if [[ "$SCOPE" == site ]]; then
+    [[ ! -f "$BACKUP_DIR/cargo-only" && ! -f "$BACKUP_DIR/frontend-only" ]]
   else
-    [[ ! -f "$BACKUP_DIR/cargo-only" ]]
+    [[ -f "$BACKUP_DIR/$SCOPE-only" && "$(cat "$BACKUP_DIR/previous-sha")" == "$(cat "$WEB_ROOT/.deploy-sha")" ]] || return 1
+    if [[ "$SCOPE" == frontend ]]; then
+      [[ "$(cargo_revision)" == "$(cat "$BACKUP_DIR/previous-cargo-sha")" ]] || return 1
+    fi
+  fi
+}
+
+verify_installed() {
+  if [[ "$SCOPE" == frontend ]]; then
+    check_scope
+    (cd "$WEB_ROOT"; sha256sum -c "$BACKUP_DIR/frontend.sha256" > "$BACKUP_DIR/$1")
+    test "$(cat "$WEB_ROOT/dist/public/frontend-release.txt")" = "$RELEASE_SHA"
+  else
+    "$NODE_DIR/node" "$BACKUP_DIR/cargo-release-check.mjs" verify-local "$WEB_ROOT" "$RELEASE_SHA" > "$BACKUP_DIR/$1"
   fi
 }
 
@@ -248,8 +276,11 @@ rollback() {
   # that completed from a process interrupted immediately before its syscall.
   tac "$BACKUP_DIR/exchanges.log" > "$BACKUP_DIR/rollback-order.log" || return
   while IFS='|' read -r entry operation old_inode new_inode; do
-    [[ "$SCOPE" == site || "$entry" == cargo ]] || return 1
-    case "$entry" in dist|scripts|cargo|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|ecosystem.config.cjs|README.md|LICENSE|DEPLOYMENT.md) ;; *) return 1 ;; esac
+    case "$SCOPE:$entry" in
+      frontend:dist/public|cargo:cargo) ;;
+      site:*) case "$entry" in dist|scripts|cargo|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|ecosystem.config.cjs|README.md|LICENSE|DEPLOYMENT.md) ;; *) return 1 ;; esac ;;
+      *) return 1 ;;
+    esac
     [[ ! -L "$WEB_ROOT/$entry" && ! -L "$RELEASE_DIR/$entry" ]] || return 1
     live_inode='-'; staged_inode='-'
     [[ ! -e "$WEB_ROOT/$entry" ]] || live_inode="$(inode "$WEB_ROOT/$entry")"
@@ -271,8 +302,8 @@ rollback() {
     [[ "$(cargo_revision)" == "$(cat "$BACKUP_DIR/previous-cargo-sha")" ]] || return 1
   fi
   check_health || return
-  if [[ "$SCOPE" == cargo ]]; then
-    echo 'Restored Cargo without changing the site marker or server process.'
+  if [[ "$SCOPE" != site ]]; then
+    echo "Restored $SCOPE without changing the site marker or server process."
   elif [[ -f "$BACKUP_DIR/previous-sha" ]]; then
     cp "$BACKUP_DIR/previous-sha" "$WEB_ROOT/.deploy-sha.restore-$RUN_KEY" || return
     mv -- "$WEB_ROOT/.deploy-sha.restore-$RUN_KEY" "$WEB_ROOT/.deploy-sha" || return
@@ -318,13 +349,21 @@ apply_release() {
   mkdir -p "$RELEASE_BASE" "$BACKUP_BASE"
   mkdir "$RELEASE_DIR" "$BACKUP_DIR"
   tar --no-same-owner --same-permissions -xzf "$PACKAGE" -C "$RELEASE_DIR"
-  cp "$RELEASE_DIR/scripts/cargo-release-check.mjs" "$BACKUP_DIR/cargo-release-check.mjs"
-  "$NODE_DIR/node" "$RELEASE_DIR/scripts/cargo-release-check.mjs" verify-local "$RELEASE_DIR" "$RELEASE_SHA" > "$BACKUP_DIR/release-hashes.json"
-  if [[ "$SCOPE" == site ]]; then
-    check_site_dependencies
-  else
+  if [[ "$SCOPE" == frontend ]]; then
     preflight
-    : > "$BACKUP_DIR/cargo-only"
+    test -s "$RELEASE_DIR/dist/public/index.html"
+    test "$(cat "$RELEASE_DIR/dist/public/frontend-release.txt")" = "$RELEASE_SHA"
+    (cd "$RELEASE_DIR"; find dist/public -type f -print0 | sort -z | xargs -0 sha256sum) > "$BACKUP_DIR/frontend.sha256"
+    : > "$BACKUP_DIR/frontend-only"
+  else
+    cp "$RELEASE_DIR/scripts/cargo-release-check.mjs" "$BACKUP_DIR/cargo-release-check.mjs"
+    "$NODE_DIR/node" "$RELEASE_DIR/scripts/cargo-release-check.mjs" verify-local "$RELEASE_DIR" "$RELEASE_SHA" > "$BACKUP_DIR/release-hashes.json"
+    if [[ "$SCOPE" == site ]]; then
+      check_site_dependencies
+    else
+      preflight
+      : > "$BACKUP_DIR/cargo-only"
+    fi
   fi
   if [[ -f "$WEB_ROOT/cargo/release.json" ]]; then cargo_revision > "$BACKUP_DIR/previous-cargo-sha"; fi
   local present=()
@@ -362,7 +401,7 @@ apply_release() {
       mv -T -- "$RELEASE_DIR/$entry" "$WEB_ROOT/$entry"
     fi
   done
-  "$NODE_DIR/node" "$BACKUP_DIR/cargo-release-check.mjs" verify-local "$WEB_ROOT" "$RELEASE_SHA" > "$BACKUP_DIR/installed-hashes.json"
+  verify_installed installed-hashes.json
   if [[ "$SCOPE" == site ]]; then
     "$PM2" restart openit --update-env
     "$PM2" save
@@ -378,8 +417,11 @@ cleanup_accepted_releases() {
   [[ -f "$WEB_ROOT/.deploy-sha" && ! -L "$WEB_ROOT/.deploy-sha" ]] || return 1
   check_scope
   current="$(cat "$WEB_ROOT/.deploy-sha")"
-  local site="$current"
-  if [[ "$SCOPE" == cargo ]]; then current="$(cargo_revision)"; fi
+  local site="$current" frontend="" cargo pinned_site=no pinned_static=no
+  cargo="$(cargo_revision)"
+  if [[ -f "$WEB_ROOT/dist/public/frontend-release.txt" ]]; then frontend="$(cat "$WEB_ROOT/dist/public/frontend-release.txt")"; fi
+  if [[ "$SCOPE" == cargo ]]; then current="$cargo"; fi
+  if [[ "$SCOPE" == frontend ]]; then current="$frontend"; fi
   [[ "$current" == "$RELEASE_SHA" ]] || { echo 'Accepted marker no longer matches this release; refusing cleanup.' >&2; return 1; }
   : > "$records"
   for backup in "$BACKUP_BASE"/*; do
@@ -389,7 +431,15 @@ cleanup_accepted_releases() {
     [[ -f "$backup/accepted" && ! -L "$backup/accepted" ]] || continue
     timestamp="$(stat -c %Y "$backup/accepted")"
     # A static deployment must not age the running server out of retention.
-    if [[ "$SCOPE" == cargo && "$name" == "$site"-* && ! -f "$backup/cargo-only" ]]; then timestamp=99999999998; fi
+    if [[ "$pinned_site" == no && "$SCOPE" != site && "$name" == "$site"-* && ! -f "$backup/cargo-only" && ! -f "$backup/frontend-only" ]]; then
+      timestamp=99999999998; pinned_site=yes
+    fi
+    if [[ "$pinned_static" == no && -f "$backup/previous-sha" && "$(cat "$backup/previous-sha")" == "$site" ]]; then
+      if [[ "$SCOPE" == frontend && "$name" == "$cargo"-* && -f "$backup/cargo-only" ]] ||
+         [[ "$SCOPE" == cargo && "$name" == "$frontend"-* && -f "$backup/frontend-only" ]]; then
+        timestamp=99999999997; pinned_static=yes
+      fi
+    fi
     if [[ "$name" == "$RELEASE_SHA-$RUN_KEY" ]]; then timestamp=99999999999; fi
     printf '%s|%s\n' "$timestamp" "$name" >> "$records"
   done
@@ -441,12 +491,14 @@ case "$ACTION" in
     test -f "$BACKUP_DIR/install-started"
     test ! -f "$BACKUP_DIR/restored"
     check_scope
-    "$NODE_DIR/node" "$BACKUP_DIR/cargo-release-check.mjs" verify-local "$WEB_ROOT" "$RELEASE_SHA" > "$BACKUP_DIR/final-hashes.json"
+    verify_installed final-hashes.json
     check_health
     if [[ "$SCOPE" == site ]]; then
       printf '%s\n' "$RELEASE_SHA" > "$WEB_ROOT/.deploy-sha.pending-$RUN_KEY"
       mv -- "$WEB_ROOT/.deploy-sha.pending-$RUN_KEY" "$WEB_ROOT/.deploy-sha"
       test "$(cat "$WEB_ROOT/.deploy-sha")" = "$RELEASE_SHA"
+    elif [[ "$SCOPE" == frontend ]]; then
+      echo '前端版本已核对，后端和 Cargo 版本不变。'
     else
       test "$(cargo_revision)" = "$RELEASE_SHA"
       echo 'Cargo-only release verified. Server files, process and site marker unchanged.'

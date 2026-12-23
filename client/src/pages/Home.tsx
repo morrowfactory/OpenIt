@@ -492,6 +492,13 @@ export default function Home() {
     }
   }, []);
 
+  // Home mounts after the browser's initial fragment navigation.
+  useEffect(() => {
+    if (window.location.hash === "#viewer-releases") {
+      document.getElementById("viewer-releases")?.scrollIntoView();
+    }
+  }, []);
+
   // Set page title for SEO
   useEffect(() => {
     document.title = `${t("brand.name")} - ${t("home.heroTitle")}`;
@@ -2319,6 +2326,24 @@ export default function Home() {
         </section>
       </main>
 
+      <section className="suite-releases" id="viewer-releases" aria-labelledby="viewer-releases-title">
+        <div>
+          <h2 id="viewer-releases-title">{t("releases.title")}</h2>
+          <a href="/cargo/#cargo-releases" target="_blank" rel="noopener noreferrer">{t("releases.cargo")} ↗</a>
+        </div>
+        <ol>
+          <li>
+            <time dateTime="2026-12-23">2026-12-23</time>
+            <span dir="ltr">V261223.11 <code>31ea586</code></span>
+            {t("releases.tools")}
+          </li>
+          <li>
+            <time dateTime="2026-08-26">2026-08-26</time>
+            <span dir="ltr">V260826.2 <code>dff3701</code></span>
+            {t("releases.engine")}
+          </li>
+        </ol>
+      </section>
       <SiteFooter />
     </div>
   );
