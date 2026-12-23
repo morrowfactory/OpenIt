@@ -5,6 +5,7 @@ import {
   forwardRef,
   useImperativeHandle,
 } from "react";
+import { preserveDwgIndent } from "@/lib/dwgTextLayout";
 import {
   CAD_DATA_BASE_URL,
   CAD_OPEN_SOURCE_FONT_MAPPING,
@@ -295,11 +296,12 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
             readOnly: true,
           };
 
-          const success = await AcApDocManager.instance.openDocument(
-            fileName || "drawing.dwg",
-            fileBuffer,
-            options
-          );
+          const manager = AcApDocManager.instance;
+          const appended = manager.curDocument.database.events.entityAppended;
+          appended.addEventListener(preserveDwgIndent);
+          const success = await manager
+            .openDocument(fileName || "drawing.dwg", fileBuffer, options)
+            .finally(() => appended.removeEventListener(preserveDwgIndent));
 
           if (cancelled) return;
 
