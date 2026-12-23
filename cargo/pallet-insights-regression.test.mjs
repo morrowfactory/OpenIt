@@ -80,6 +80,23 @@ test('按实际库存逐个试算规格，无效候选不混入对比', async ()
   assert.equal(input.pallet.alternatives[0].qty, 2);
 });
 
+test('补装方案优先比较关闭、限一层，保留用户权限、限重和整托限高', async () => {
+  const topOff = { enabled: true, maxLayers: 0, clearanceMm: 200, maxBoxKg: 10, mixed: false };
+  const input = { ...order, pallet: { ...order.pallet, topOff } };
+  const result = await solvePlan(input, { maxAttempts: 1 });
+  const rows = [], trials = [];
+  const skipped = await comparePalletPlans(input, summary(result), row => rows.push(row), async trial => {
+    trials.push(trial.pallet);
+    return result;
+  });
+  assert.equal(skipped, 0);
+  assert.ok(rows[0].withoutTopOff && rows[1].oneLayer);
+  assert.equal(trials[0].topOff, undefined);
+  assert.deepEqual(trials[1].topOff, { ...topOff, maxLayers: 1 });
+  assert.ok(trials.every(p => p.maxH === 1800));
+  assert.equal(input.pallet.topOff.maxLayers, 0);
+});
+
 test('保持原箱体积口径，并按优化目标选择少托或留出门侧余长', async () => {
   const input = {
     ...order,

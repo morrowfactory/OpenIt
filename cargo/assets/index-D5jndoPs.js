@@ -16169,7 +16169,9 @@ class Mm {
             LEFT: cn.ROTATE,
             MIDDLE: cn.DOLLY,
             RIGHT: cn.PAN
-        }, this.renderer.domElement.addEventListener("pointermove", this.onPointerMove), this.renderer.domElement.addEventListener("pointerleave", this.onPointerLeave), this.renderer.domElement.addEventListener("click", this.onClick), this.renderer.domElement.addEventListener("contextmenu", n => n.preventDefault()), this.observer = new ResizeObserver(() => this.resize()), this.observer.observe(this.host), this.resize(), this.setView("3d"), this.animate()
+        }, this.renderer.domElement.addEventListener("pointermove", this.onPointerMove), this.renderer.domElement.addEventListener("pointerleave", this.onPointerLeave), this.renderer.domElement.addEventListener("click", this.onClick), this.renderer.domElement.addEventListener("contextmenu", n => n.preventDefault()), this.observer = new ResizeObserver(() => {
+            if (this.host.clientWidth && this.host.clientHeight) this.setView(this.currentView);
+        }), this.observer.observe(this.host), this.resize(), this.setView("3d"), this.animate()
     }
     host;
     scene = new ah;
@@ -16207,7 +16209,6 @@ class Mm {
             s = compactSceneItemsForRendering(e),
             r = [...n, ...s];
         const directionGuides = buildContainerDirectionGuides(this.container, this.containerCount);
-        this.palletScene = e.some(item => item.kind === "pallet");
         for (let a = 0; a < this.containerCount; a += 1) this.addContainer(a), this.addDirectionGuide(directionGuides[a]);
         for (const a of r) this.addItem(a);
         this.host.dispatchEvent(new CustomEvent("cargoscenechange", { detail: e.length }));
@@ -16227,20 +16228,24 @@ class Mm {
             r = this.containerCount * n + Math.max(0, this.containerCount - 1) * .8,
             a = Math.min(1.05, Math.max(.65, e * .075)) + .12,
             o = e + a,
-            c = new F((e - a) / 2, s / 2, this.palletScene ? r / 2 : r / 2 - n / 2);
+            c = new F((e - a) / 2, s / 2, r / 2);
         this.controls.target.copy(c), t === "top" ? this.camera.position.set(c.x, Math.max(o, r) * 1.25, c.z + .001) : t === "side" ? this.camera.position.set(c.x, c.y, c.z + Math.max(o, s) * 1.15) : this.camera.position.set(c.x + o * .22, Math.max(s * 2.8, 7), r + Math.max(o * .8, n * 3.2, 8)), this.camera.near = .01, this.camera.far = 200, this.camera.updateProjectionMatrix(), this.controls.update()
-        if (this.palletScene) {
-            // Keep door-side gaps visible even in a tall, narrow preview pane.
+        if (this.host.clientWidth && this.host.clientHeight) {
+            // Fit the cab and door at either side of the adjustable pane.
             this.resize();
             this.camera.updateMatrixWorld();
             const halfHeight = Math.tan(this.camera.fov * Math.PI / 360) * .92;
-            let extra = 0;
+            let extra = -Infinity;
             for (const x of [-a, e + .18]) for (const y of [0, s]) for (const z of [0, r]) {
                 const corner = new F(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
                 extra = Math.max(extra, corner.z + Math.max(Math.abs(corner.x) / this.camera.aspect, Math.abs(corner.y)) / halfHeight)
             }
             const position = this.camera.position;
-            position.sub(c).setLength(position.length() + extra).add(c);
+            const distance = position.sub(c).length() + extra;
+            this.controls.maxDistance = Math.max(80, distance * 1.2);
+            this.camera.far = Math.max(200, distance * 2);
+            this.camera.updateProjectionMatrix();
+            position.setLength(distance).add(c);
             this.controls.update()
         }
     }
