@@ -92,7 +92,7 @@ if manifest['releaseSha'] != sys.argv[2] or 'index.html' not in manifest['files'
     sys.exit('Production marker and manifest disagree')
 for name, digest in manifest['files'].items():
     path = root/name
-    if not re.fullmatch(r'index\.html|(?:assets|solver)/[A-Za-z0-9_.-]+\.(?:js|css|wasm)', name) or path.resolve() != path:
+    if not re.fullmatch(r'(?:releases/)?index\.html|(?:assets|solver)/[A-Za-z0-9_.-]+\.(?:js|css|wasm)', name) or path.resolve() != path:
         sys.exit('Unexpected public asset path')
     if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
         sys.exit('Current manifest hash mismatch')

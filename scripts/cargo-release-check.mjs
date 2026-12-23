@@ -9,7 +9,8 @@ const sha256 = body => createHash('sha256').update(body).digest('hex');
 const requiredModules = ['client', 'core', 'engine', 'export', 'operations', 'pallet-guide', 'pallet-patterns',
   'pallet-insights', 'pallet-space', 'pallet-interlock', 'pallet-layout', 'pallet-heights',
   'pallet-search', 'pallet-topoff', 'search', 'validation', 'worker'].map(name => `solver/${name}.js`);
-const isPublicPath = name => name === 'index.html' || /^(?:assets|solver)\/[A-Za-z0-9_./-]+\.(?:js|css|wasm)$/.test(name) && !name.split('/').includes('..');
+const pages = ['index.html', 'releases/index.html'];
+const isPublicPath = name => pages.includes(name) || /^(?:assets|solver)\/[A-Za-z0-9_./-]+\.(?:js|css|wasm)$/.test(name) && !name.split('/').includes('..');
 
 async function publicFiles(root, prefix = '') {
   const files = [];
@@ -26,7 +27,7 @@ export async function createManifest(releaseRoot, releaseSha) {
   assert.match(releaseSha, /^[0-9a-f]{40}$/);
   const cargoRoot = path.join(releaseRoot, 'cargo'), files = {};
   for (const name of await publicFiles(cargoRoot)) files[name] = sha256(await readFile(path.join(cargoRoot, name)));
-  for (const name of ['index.html', ...requiredModules]) assert.ok(files[name], `Missing Cargo runtime asset: ${name}`);
+  for (const name of [...pages, ...requiredModules]) assert.ok(files[name], `Missing Cargo runtime asset: ${name}`);
   assert.ok(Object.keys(files).some(name => name.startsWith('assets/')), 'Missing viewer bundle');
   const manifest = { version: 1, releaseSha, files };
   await writeFile(path.join(cargoRoot, 'release.json'), JSON.stringify(manifest, null, 2) + '\n');
@@ -38,7 +39,7 @@ export async function verifyLocalRelease(releaseRoot, releaseSha) {
   const manifest = JSON.parse(await readFile(path.join(cargoRoot, 'release.json'), 'utf8'));
   assert.equal(manifest.version, 1);
   assert.equal(manifest.releaseSha, releaseSha);
-  for (const name of ['index.html', ...requiredModules]) assert.ok(manifest.files[name], `Manifest missing ${name}`);
+  for (const name of [...pages, ...requiredModules]) assert.ok(manifest.files[name], `Manifest missing ${name}`);
   assert.ok(Object.keys(manifest.files).some(name => name.startsWith('assets/')), 'Manifest missing viewer bundle');
   for (const [name, hash] of Object.entries(manifest.files)) {
     assert.ok(isPublicPath(name), `Unapproved public asset path: ${name}`);
@@ -161,6 +162,7 @@ export async function verifyPublicRelease(releaseRoot, releaseSha, baseUrl, fetc
   const publicManifest = JSON.parse((await get('/cargo/release.json')).toString());
   assert.deepEqual(publicManifest, manifest, 'Production manifest does not match the exact release');
   assert.equal(sha256(await get('/cargo/')), manifest.files['index.html'], 'Production Cargo entry is not the release index');
+  assert.equal(sha256(await get('/cargo/releases/')), manifest.files['releases/index.html'], '装柜日志与发布包不一致');
   const verified = new Map();
   // Nothing downloaded is executed until every public asset matches the local artifact.
   for (const [name, expectedHash] of Object.entries(manifest.files)) {

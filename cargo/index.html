@@ -6,7 +6,14 @@
 <title>Open Cargo Planner · 装柜方案</title>
 <link rel="stylesheet" href="/cargo/assets/workbench.css?v=2">
 <link rel="stylesheet" href="/cargo/assets/product-list.css?v=2">
-<link rel="stylesheet" href="/cargo/assets/suite.css?v=2">
+<link rel="stylesheet" href="/cargo/assets/suite.css?v=3">
+<script>
+  function openLegacyCargoReleases() {
+    if (location.hash === '#cargo-releases') location.replace('/cargo/releases/');
+  }
+  openLegacyCargoReleases();
+  window.addEventListener('hashchange', openLegacyCargoReleases);
+</script>
 </head>
 <body>
 <nav class="suite" aria-label="OpenIt">
@@ -189,34 +196,9 @@
 </section>
 </div>
 </main>
-<section class="suite-releases" id="cargo-releases" aria-labelledby="cargo-releases-title">
-  <div>
-    <h2 id="cargo-releases-title">Open Cargo 发布日志</h2>
-    <a href="/releases/" target="_blank" rel="noopener noreferrer">零件云图发布日志 ↗</a>
-  </div>
-  <ol data-revisions="">
-    <li>
-      <time datetime="2026-12-23">2026-12-23</time>
-      <span>V261223.12 <code>c854da0</code></span>
-      新增装柜助手发布日志，可切换查看零件云图的更新。
-    </li>
-    <li>
-      <time datetime="2026-12-23">2026-12-23</time>
-      <span>V261223.11 <code>31ea586</code></span>
-      更新装柜工作台，支持按装柜顺序逐步回放，核对每一步的摆放位置。
-    </li>
-    <li>
-      <time datetime="2026-12-23">2026-12-23</time>
-      <span>V261223.9 <code>86a793c</code></span>
-      合并产品与装载明细，方案对比和装柜步骤可在独立标签页查看。
-    </li>
-    <li>
-      <time datetime="2026-12-23">2026-12-23</time>
-      <span>V261223.6 <code>e9c4632</code></span>
-      支持整托进柜后逐托补装散箱，并按托盘限高核对装载结果。
-    </li>
-  </ol>
-</section>
+<footer class="cargo-footer">
+  <a href="/cargo/releases/" target="_blank" rel="noopener noreferrer">发布日志 <span aria-hidden="true">↗</span></a>
+</footer>
 <script src="/cargo/assets/index-D5jndoPs.js?v=workbench-1"></script>
 <script src="/cargo/assets/product-list.js?v=1"></script>
 <script>

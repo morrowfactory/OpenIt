@@ -30,7 +30,7 @@ test('public acceptance verifies canonical redirects, actual entry, all hashes a
       requested.push(url.pathname);
       if (url.hostname === 'www.openit.cc') return new Response(null, { status: 301, headers: { location: address.replace('www.openit.cc', 'openit.cc') } });
       if (url.pathname === '/healthz') return new Response('{"ok":true,"service":"openit"}');
-      return new Response(await readFile(path.join(artifact, url.pathname === '/cargo/' ? 'cargo/index.html' : url.pathname.slice(1))));
+      return new Response(await readFile(path.join(artifact, url.pathname.slice(1) + (url.pathname.endsWith('/') ? 'index.html' : ''))));
     };
     const report = await verifyPublicRelease(artifact, sha, 'https://www.openit.cc', fetchMock);
     assert.equal(report.releaseSha, sha);
@@ -43,6 +43,9 @@ test('public acceptance verifies canonical redirects, actual entry, all hashes a
     assert.ok(report.behavior.mixedPalletCartons >= 407);
     assert.ok(report.behavior.supplementedCartons >= 592 && report.behavior.topOffCount > 0);
     assert.ok(requested.includes('/cargo/solver/pallet-topoff.js'));
+    assert.ok(requested.includes('/cargo/releases/index.html'));
+    await assert.rejects(verifyPublicRelease(artifact, sha, 'https://openit.cc', async address =>
+      new URL(address).pathname === '/cargo/releases/' ? new Response('stale') : fetchMock(address)), /装柜日志/);
     assert.equal(report.behavior.twinPallets, 34);
     assert.equal(report.behavior.mixedPallets, 20);
     await assert.rejects(verifyPublicRelease(artifact, sha, 'https://openit.cc', async address =>

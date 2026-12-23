@@ -47,9 +47,8 @@ export function renderNotes(template, live, commits, product, sha, mode, current
       '日志含重复、非主线或乱序版本');
     last = commit.order;
     const message = summary(commit, product).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-    const text = product === 'viewer' ? '<p>' + message + '</p>' : message;
     return '<li><time>' + commit.date + '</time><span>' + commit.version +
-      ' <code>' + id.slice(0, 7) + '</code></span>' + text + '</li>';
+      ' <code>' + id.slice(0, 7) + '</code></span><p>' + message + '</p></li>';
   });
   return template.replace(marker, () => '<ol data-revisions="' + ids.join(',') + '">\n' + rows.join('\n'));
 }
