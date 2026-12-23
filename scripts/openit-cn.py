@@ -47,7 +47,7 @@ def restart(sha):
                 if sha:
                     check(get('/cn-release.txt?' + sha).strip() == sha.encode())
                     check(b'/cargo/' in get('/cargo/'))
-                    check(get('/assets/vendor/v1/occt-import-js/occt-import-js.wasm')[:4] == b'\\0asm')
+                    check(get('/assets/vendor/v1/occt-import-js/occt-import-js.wasm')[:4].hex() == '0061736d')
             return
         except Exception:
             time.sleep(1)
