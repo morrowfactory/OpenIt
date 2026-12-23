@@ -32,6 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22.23.1'
@@ -47,6 +48,8 @@ jobs:
             echo "国际站未发布该提交，跳过只读检查"
             exit 0
           fi
+          curl -fsSL --retry 3 "https://openit.cc/cargo/?$SHA" > cargo-live.html
+          node scripts/release-notes.mjs cargo "$source_sha" comparison/cargo/index.html cargo-live.html mirror "$source_sha"
           node scripts/cargo-release-check.mjs manifest comparison "$source_sha"
           cmp international.json comparison/cargo/release.json
           if [[ "$GITHUB_EVENT_NAME" == workflow_run && "$(curl -fsS https://openit.coriton.cn/cn-release.txt)" == "$SHA" ]]; then exit 0; fi
@@ -66,7 +69,18 @@ jobs:
           grep -q 'startCleanupScheduler();' server/_core/index.ts
           sed -i '/await ensureDefaultAdminAccount();/d; /startCleanupScheduler();/d' server/_core/index.ts
           sed -i 's|https://openit.cc|https://openit.coriton.cn|g' client/index.html client/src/pages/Home.tsx client/src/components/SiteChrome.tsx client/public/{robots.txt,sitemap.xml,llms.txt}
+          node --test scripts/release-notes.test.mjs
           pnpm build
+          curl -fsSL --retry 3 "https://openit.coriton.cn/releases/?$SHA" > viewer-live.html
+          previous=$(curl -fsSL --retry 3 "https://openit.coriton.cn/cn-release.txt?$SHA")
+          [[ "$previous" =~ ^[a-f0-9]{40}$ ]]
+          mode=publish
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]] && git diff --quiet "$previous" "$SHA" -- client shared vite.config.ts scripts/release-notes.mjs; then
+            mode=keep
+          fi
+          current=""
+          if ! grep -q 'data-revisions=' viewer-live.html; then current="$previous"; fi
+          node scripts/release-notes.mjs viewer "$SHA" dist/public/releases/index.html viewer-live.html "$mode" "$current"
           node --check dist/index.js
           cp -r comparison/cargo dist/public/
           node scripts/cargo-release-check.mjs verify-local dist/public "$(jq -r .releaseSha international.json)"
@@ -98,6 +112,6 @@ jobs:
           curl -fsS "$url/cargo/release.json?$SHA" | cmp - international.json
           jq -r '.files | keys[]' international.json | xargs -P 5 -I FILE curl -fsS --retry 2 -o dist/public/cargo/FILE "$url/cargo/FILE?$SHA"
           node scripts/cargo-release-check.mjs verify-local dist/public "$(jq -r .releaseSha international.json)"
-          for file in index.html cargo/index.html assets/vendor/v1/occt-import-js/occt-import-js.wasm assets/vendor/v1/cad-data/fonts/fonts.json assets/libredwg-parser-worker.js; do
+          for file in index.html releases/index.html cargo/index.html assets/vendor/v1/occt-import-js/occt-import-js.wasm assets/vendor/v1/cad-data/fonts/fonts.json assets/libredwg-parser-worker.js; do
             curl -fsS --retry 2 "$url/$file" | cmp - "dist/public/$file"
           done
