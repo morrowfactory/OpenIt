@@ -1,7 +1,8 @@
-import { allowedOrientations, normalizeInput, solveBaseline } from './core.js';
-import { validateResult } from './validation.js';
-import { comparePlans, searchPlans } from './search.js';
-import { diagnoseOperations } from './operations.js';
+import { allowedOrientations, normalizeInput, solveBaseline } from './core.js?v=pallet-1';
+import { validateResult } from './validation.js?v=pallet-1';
+import { comparePlans, searchPlans } from './search.js?v=pallet-1';
+import { diagnoseOperations } from './operations.js?v=pallet-1';
+import { planningInput, deckLayouts } from './pallet-search.js?v=pallet-1';
 
 // Only a single-box proof is a hard "cannot fit" diagnosis. A failed heuristic
 // is not evidence that the remaining order is physically impossible.
@@ -25,12 +26,34 @@ export function explainUnloaded(input, result) {
     } else if (input.mode === 'pallet' && input.pallet?.qty === 0) {
       reasonCode = 'NO_PALLETS';
       reason = '可用托盘数量为 0。';
+    } else if (input.mode === 'pallet') {
+      const p = input.pallet, c = input.container, margin = 2 * (p.edgeMm ?? 0);
+      const height = Math.min(p.maxH ?? p.h, c.h, c.doorHeightMm ?? Infinity) - (p.heightMm ?? 144);
+      const layouts = deckLayouts(input);
+      if (!layouts.length) {
+        reasonCode = 'PALLET_ENTRY';
+        reason = '当前进叉方向、柜门净宽或柜内尺寸不允许放入空托。';
+      } else if (!layouts.some(row => row.some(d => orientations.some(o => o.lengthMm + margin <= d.l &&
+          o.widthMm + margin <= d.w && o.heightMm <= height)))) {
+        reasonCode = 'PALLET_SIZE';
+        reason = '允许的朝向均无法同时满足托面留边、含托限高和柜门尺寸。';
+      } else if (product.weightG > Math.min(p.maxLoadKg ?? 1000,c.kg-(p.emptyWeightKg ?? 0))*1000) {
+        reasonCode = 'PALLET_WEIGHT';
+        reason = '单箱超过托盘载重或扣除托盘自重后的柜载重。';
+      } else if (result.palletsUsed >= p.qty) {
+        reasonCode = 'PALLET_SUPPLY';
+        reason = '本方案已用完可用卡板，请同时检查剩余柜位和补充卡板的数量。';
+      } else if (p.allowLooseCargo === false) {
+        reasonCode = 'FULL_LAYER';
+        reason = '当前只允许同款同向整层装托，未找到可放入剩余货物的整层方案。';
+      }
     }
     return { ...item, reasonCode, reason };
   });
 }
 
 export function assessPlan(input, result) {
+  input = planningInput(input);
   const audit = validateResult(input, result);
   const operations = audit.valid ? diagnoseOperations(input, result) : null;
   audit.geometryValid = audit.valid;
@@ -54,9 +77,10 @@ export function assessPlan(input, result) {
   const steps = operations?.loadingSteps ?? [], sequenceByPlacement = new Map();
   for (const step of steps) for (const index of step.placementIndices) sequenceByPlacement.set(index, step.sequence);
   let cargoIndex = 0;
+  const byPallet = new Map(steps.map(step => [step.palletId,step.sequence]));
   const sceneItems = result.sceneItems.map(item => item.kind === 'cargo'
     ? { ...item, loadSequence: sequenceByPlacement.get(cargoIndex++) ?? item.loadSequence }
-    : item);
+    : { ...item, palletId:item.id, loadSequence:byPallet.get(item.id) });
   return {
     ...result, sceneItems, audit, operations, loadingSteps: steps,
     unloaded: explainUnloaded(input, result),
@@ -77,6 +101,8 @@ export async function fingerprintLayout(result) {
 }
 
 export async function solvePlan(input, controls = {}) {
+  input = planningInput(input);
+  const version = input.mode === 'pallet' ? 'pallet-search/1.0.0' : 'cargo-search/0.9.0';
   const now = controls.now ?? (() => performance.now());
   const started = now(), budgetMs = Math.max(1, Math.min(120000, controls.budgetMs ?? 30000));
   const deadline = Math.min(controls.deadline ?? Infinity, started + budgetMs);
@@ -92,7 +118,7 @@ export async function solvePlan(input, controls = {}) {
         validCandidates++;
         if (comparePlans(candidate, best, input) > 0) {
           best = candidate; bestAttempt = event.attempt; strategy = event.strategy;
-          best.solverVersion = 'cargo-search/0.9.0';
+          best.solverVersion = version;
           best.layoutFingerprint = await fingerprintLayout(best);
           best.search = summary('completed');
           controls.onProgress?.({ attempts, validCandidates, rejectedCandidates, best });
@@ -110,7 +136,7 @@ export async function solvePlan(input, controls = {}) {
     best = assessPlan(input, solveBaseline(input, { shouldStop: () => true }));
     if (!best.audit.valid) throw new Error('未找到通过独立校验的方案：' + [...failures].slice(0, 3).join('；'));
     best.warnings.unshift('试算方案均未满足全部已知约束，本次仅返回空方案，不代表已证明装不下：' + [...failures].slice(0, 3).join('；'));
-    best.solverVersion = 'cargo-search/0.9.0';
+    best.solverVersion = version;
     best.layoutFingerprint = await fingerprintLayout(best);
     strategy = 'empty-after-rejection';
   }
