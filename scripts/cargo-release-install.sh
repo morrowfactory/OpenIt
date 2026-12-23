@@ -9,7 +9,7 @@ ACTION="${1:?action required}"
 RELEASE_SHA="${2:?release SHA required}"
 RUN_KEY="${3:?GitHub run ID and attempt required}"
 [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ && "$RUN_KEY" =~ ^[0-9]+-[0-9]+$ ]] || exit 2
-case "$ACTION" in apply|rollback|finalize|cleanup|inventory) ;; *) exit 2 ;; esac
+case "$ACTION" in preflight|apply|rollback|finalize|cleanup|inventory) ;; *) exit 2 ;; esac
 
 WEB_ROOT="/www/wwwroot/openit.cc"
 NODE_DIR="/www/server/nodejs/v24.18.0/bin"
@@ -48,6 +48,92 @@ check_health() {
   done
   echo 'Local application health did not recover' >&2
   return 1
+}
+
+# Inspect only the local application listener. Do not start a new PM2 daemon,
+# dump process arguments/environments or rely on an unrelated healthy socket.
+preflight() {
+  local current backup
+  check_health
+  current="$(cat "$WEB_ROOT/.deploy-sha")"
+  [[ "$current" =~ ^[0-9a-f]{40}$ ]] || return 1
+  python3 - "$WEB_ROOT/cargo" "$current" <<'PYTHON'
+import hashlib, json, re, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+manifest = json.loads((root/'release.json').read_text())
+if manifest['releaseSha'] != sys.argv[2] or 'index.html' not in manifest['files']:
+    sys.exit('Production marker and manifest disagree')
+for name, digest in manifest['files'].items():
+    path = root/name
+    if not re.fullmatch(r'index\.html|(?:assets|solver)/[A-Za-z0-9_.-]+\.(?:js|css|wasm)', name) or path.resolve() != path:
+        sys.exit('Unexpected public asset path')
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        sys.exit('Current manifest hash mismatch')
+print('Current live manifest and release marker match:', sys.argv[2])
+PYTHON
+  for backup in "$BACKUP_BASE"/*; do
+    [[ -d "$backup" && ! -L "$backup" && "${backup##*/}" =~ ^[0-9a-f]{40}-[0-9]+-[0-9]+$ ]] || continue
+    [[ -f "$backup/install-started" && ! -f "$backup/accepted" && ! -f "$backup/restored" && -f "$backup/previous-sha" ]] || continue
+    [[ "$(cat "$backup/previous-sha")" == "$current" ]] || continue
+    (cd "$WEB_ROOT"; find "${MANAGED[@]}" -type f -print0 | sort -z | xargs -0 sha256sum) | cmp - "$backup/code.sha256"
+    echo 'Previous exchange returned all managed code to the recorded hashes.'
+  done
+  python3 - "$WEB_ROOT" "$NODE_DIR" <<'PYTHON'
+import os, re, subprocess, sys
+from pathlib import Path
+web, node = map(Path, sys.argv[1:])
+proc = Path('/proc')
+inodes = set()
+for table in ('tcp','tcp6'):
+    file = proc / 'net' / table
+    if not file.exists(): continue
+    for line in file.read_text().splitlines()[1:]:
+        parts = line.split()
+        if parts[3] == '0A' and int(parts[1].split(':')[-1],16) == 3000:
+            inodes.add('socket:[' + parts[9] + ']')
+listeners = []
+for pid in proc.glob('[0-9]*'):
+    try:
+        if any(os.readlink(fd) in inodes for fd in (pid / 'fd').iterdir()): listeners.append(pid)
+    except (FileNotFoundError, PermissionError, ProcessLookupError): continue
+print('OpenIt port 3000 listener count:', len(listeners))
+if len(listeners) != 1: sys.exit('Expected a unique OpenIt listener')
+pid = listeners[0]
+parent = proc / (pid / 'status').read_text().split('PPid:')[1].split()[0]
+cwd = (pid / 'cwd').resolve() == web
+executable = (pid / 'exe').resolve() == (node / 'node').resolve()
+args = (pid / 'cmdline').read_bytes().replace(bytes([0]), b' ')
+script = b'dist/index.js' in args
+manager = (parent / 'comm').read_text().strip()
+unit = (pid / 'cgroup').read_text()
+print('OpenIt runtime: site cwd=%s node binary=%s dist entry=%s' % (cwd,executable,script))
+print('Site process: node=%s web user=%s parent is init=%s' % ((pid/'exe').resolve().name=='node',pid.owner()=='www',parent.name=='1'))
+print('Parent type:', 'PM2' if 'PM2' in manager else manager if manager in ('systemd','supervisord','node','bash','sh','init','bt') else 'other')
+print('OpenIt systemd service:', 'openit.service' in unit, 'PM2 service:', 'pm2-' in unit)
+for service in re.findall(r'/([A-Za-z0-9_.@-]+\.service)(?:/|$)',unit,re.M):
+    if not re.fullmatch(r'(?:openit|pm2)[A-Za-z0-9_.@-]*\.service',service,re.I): continue
+    print('Site service:',service)
+    info = subprocess.check_output(['systemctl','show',service,'-p','MainPID,WorkingDirectory,ActiveState,SubState'],universal_newlines=True)
+    fields = dict(line.split('=',1) for line in info.splitlines() if '=' in line)
+    print('Service matches: main PID=%s working directory=%s running=%s' %
+          (fields.get('MainPID')==pid.name,fields.get('WorkingDirectory')==str(web),
+           fields.get('ActiveState')=='active' and fields.get('SubState')=='running'))
+home = Path(os.getenv('PM2_HOME',str(Path.home()/'.pm2')))
+def owns(path):
+    return (path/'pm2.pid').is_file() and (path/'pm2.pid').read_text().strip()==parent.name and (path/'rpc.sock').is_socket()
+print('PM2 parent matches deployment home:', owns(home))
+if 'PM2' in manager:
+    match = re.search(rb'God Daemon \((/[A-Za-z0-9_./-]+)\)',(parent/'cmdline').read_bytes())
+    if match:
+        path = Path(match[1].decode())
+        if owns(path) and re.fullmatch(r'/(?:root|home|www|var)/[A-Za-z0-9_./-]*pm2[0-9]*',str(path)):
+            print('Verified PM2 daemon directory:', path)
+registered = any(f.read_text().strip()==pid.name for f in (home/'pids').glob('openit-*.pid'))
+print('OpenIt PM2 PID matches:', registered)
+if not (cwd and executable and script and 'PM2' in manager and owns(home) and registered):
+    sys.exit('OpenIt runtime identity mismatch, stopped before upload')
+PYTHON
 }
 
 verify_backup() {
@@ -271,6 +357,7 @@ cleanup_accepted_releases() {
 }
 
 case "$ACTION" in
+  preflight) preflight ;;
   apply)
     trap apply_finished EXIT
     trap 'exit 130' INT

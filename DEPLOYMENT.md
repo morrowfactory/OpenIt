@@ -56,6 +56,10 @@ Only after public acceptance succeeds does a final local hash/health check atomi
 
 After an accepted release, the workflow removes that run's exact uploaded package, checksum and archive-inspection sidecars. It then retains the three most recent accepted release transactions: the active version and two verified rollback versions. Older accepted backup directories and their matching staged-release directories are removed only after the current `.deploy-sha` and current `accepted` marker agree. Directory names must match the fixed `<40-character-sha>-<run-id>-<attempt>` format, and symlinked or irregular paths stop cleanup rather than broadening its scope. Failed, interrupted or unaccepted run directories remain available for diagnosis and are not counted as accepted versions. Cleanup is best-effort after finalization, so a cleanup error does not roll back an already accepted healthy release; the following inventory step exposes the retained counts and sizes. Do not apply the unrelated database backup's 14-day SQL retention to these artifacts.
 
+## Read-only preflight
+
+The deployment workflow checks the accepted local manifest, restored file inventory for interrupted exchanges against the same base, and the local OpenIt listener before upload. It does not use a PM2 command for discovery. Set `check_only` to run these checks without uploading, installing, marking a release, restarting or cleaning production. A mismatched runtime fails the check before any code exchange.
+
 ## Manual Restart
 
 Manual commands are for emergency recovery or bootstrap only. Run them from the project directory:
