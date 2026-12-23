@@ -80,7 +80,7 @@ export function createCargoPlanRunner({
       return { promise, cancel() {} };
     }
     try {
-      worker = new WorkerClass(new URL("./worker.js", import.meta.url), { type: "module" });
+      worker = new WorkerClass(new URL("./worker.js?v=pallet-1", import.meta.url), { type: "module" });
       worker.onmessage = ({ data }) => {
         if (finished || active !== session || data?.id !== id) return;
         if (data.type === "progress") {

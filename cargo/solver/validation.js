@@ -4,6 +4,7 @@ const MAX_ERRORS = 100;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const close = (a, b) => Math.abs(a - b) <= EPS;
 const overlap = (a, a2, b, b2) => Math.min(a2, b2) - Math.max(a, b);
+const hasStackLimits = spec => [spec.emptyWeightKg, spec.maxLoadKg, spec.maxTopKg].every(finite);
 
 function boxOf(item, index, kind) {
   const origin = item.originMm ?? item;
@@ -88,6 +89,86 @@ function longitudinalGaps(boxes, limitMm) {
   return { maxInternalGapMm, oversizedGapCount: seen.size };
 }
 
+// An upper carton is also above the lower deck. Assign it to the highest
+// containing deck, independently of any pallet ID supplied by the solver.
+export function palletBelow(box, pallets) {
+  let deck;
+  for (const p of pallets) {
+    if (p.z + p.h > box.z + EPS || box.x < p.x - EPS || box.x2 > p.x2 + EPS ||
+        box.y < p.y - EPS || box.y2 > p.y2 + EPS) continue;
+    if (!deck || p.z > deck.z) deck = p;
+  }
+  return deck;
+}
+
+function checkFullLayers(pallet, edge, fail) {
+  const layers = new Map();
+  for (const box of pallet.members) {
+    const key = Math.round(box.z / EPS);
+    const layer = layers.get(key) ?? [];
+    layer.push(box);
+    layers.set(key, layer);
+  }
+  for (const layer of layers.values()) {
+    const first = layer[0];
+    const capacity = Math.floor((pallet.l - 2 * edge + EPS) / first.l) * Math.floor((pallet.w - 2 * edge + EPS) / first.w);
+    if (layer.length !== capacity || layer.some(box => !close(box.l, first.l) || !close(box.w, first.w) || !close(box.h, first.h))) {
+      fail('PALLET_INCOMPLETE_LAYER', '禁用散货时，每层必须以相同朝向排满可用托面。', pallet);
+    }
+  }
+}
+
+function checkPallets(pallets, cargo, input, fail) {
+  const spec = input.pallet ?? {}, edge = spec.edgeMm ?? 0;
+  if (!finite(edge) || edge < 0) fail('PALLET_EDGE', '托盘留边尺寸无效。');
+  if (new Set(pallets.map(p => p.id)).size !== pallets.length) fail('PALLET_ID', '柜内托盘编号重复。');
+  for (const p of pallets) p.members = [];
+  for (const box of cargo) {
+    const p = palletBelow(box, pallets);
+    if (!p || (box.palletId != null && box.palletId !== p.id)) {
+      fail('PALLET_MEMBERSHIP', '货物位置与所属托盘不符或超出托盘边界。', box);
+      continue;
+    }
+    if (Math.min(box.x - p.x, box.y - p.y, p.x2 - box.x2, p.y2 - box.y2) + EPS < edge) {
+      fail('PALLET_EDGE', '箱子侵入托盘四周的预留范围。', box);
+    }
+    p.members.push(box);
+  }
+  for (const p of pallets) {
+    if (!p.members.length) fail('PALLET_EMPTY', '已用托盘没有对应货物。', p);
+    if ((spec.forkEntry === 'short' && p.w > p.l + EPS) || (spec.forkEntry === 'long' && p.w < p.l - EPS)) {
+      fail('PALLET_FORK_ENTRY', '整托面向柜门的一边不符合指定进叉方向。', p);
+    }
+    const single = spec.packingMode === 'single-sku' || spec.allowLooseCargo === false;
+    if (single && new Set(p.members.map(box => box.productIndex)).size > 1) fail('PALLET_MIXED', '当前设置要求同一托盘只装同款产品。', p);
+    if (spec.allowLooseCargo === false) checkFullLayers(p, edge, fail);
+    const groups = new Set(p.members.map(box => input.products[box.productIndex].group ?? 1));
+    if (groups.size > 1) fail('PALLET_PRIORITY_GROUPS', '同一托盘不能混入不同装卸组。', p);
+    p.group = groups.values().next().value;
+    const height = p.members.reduce((max, box) => Math.max(max, box.z2 - p.z), p.h);
+    const limit = spec.maxH ?? spec.h;
+    if (finite(limit) && height > limit + EPS) fail('PALLET_TOTAL_HEIGHT', '实测含托高度超过输入上限。', p);
+    if (finite(p.totalHeightMm) && !close(p.totalHeightMm, height)) fail('PALLET_HEIGHT_MISMATCH', '托盘汇总高度与实际箱体顶高不一致。', p);
+    const grossKg = p.members.reduce((sum, box) => sum + box.weightKg, p.weightKg);
+    if (p.totalWeightG != null && (!finite(p.totalWeightG) || !close(p.totalWeightG / 1000, grossKg))) fail('PALLET_WEIGHT_MISMATCH', '整托汇总重量与货物及托盘自重之和不一致。', p);
+    if (close(p.z, 0)) continue;
+    if (spec.allowStack !== true) fail('PALLET_NOT_ON_FLOOR', '托盘必须落地，当前不允许叠托。', p);
+    if (!hasStackLimits(spec)) fail('PALLET_STACK_LIMITS', '叠托必须提供托盘自重、额定载重和整托顶部承重。', p);
+    if (finite(spec.maxTopKg) && grossKg > spec.maxTopKg + EPS) fail('PALLET_STACK_LOAD', '上托含自重的总重量超过下托顶部承重。', p);
+    const base = pallets.find(b => close(b.z, 0) && ['x', 'y', 'l', 'w'].every(key => close(b[key], p[key])));
+    if (!base || base.upper) {
+      fail('PALLET_STACK_ALIGNMENT', '叠托仅允许双层，须与落地托盘尺寸相同且完全正对。', p);
+      continue;
+    }
+    base.upper = p;
+    for (const box of base.members) {
+      const product = input.products[box.productIndex];
+      if ((product.group ?? 1) !== p.group) fail('PALLET_STACK_GROUP', '上下整托必须属于同一装卸组。', box);
+      if (!finite(product.maxTopKg)) fail('PALLET_STACK_RATING', '叠托下层纸箱必须提供顶部承重。', box);
+    }
+  }
+}
+
 function checkVirtualWalls(cargo, pallets, products, fail) {
   const spans = new Map();
   const add = (group, box) => {
@@ -96,10 +177,7 @@ function checkVirtualWalls(cargo, pallets, products, fail) {
     spans.set(group, span);
   };
   for (const box of cargo) add(products[box.productIndex].group ?? 1, box);
-  for (const pallet of pallets) {
-    const groups = new Set(cargo.filter(box => box.x >= pallet.x - EPS && box.x2 <= pallet.x2 + EPS && box.y >= pallet.y - EPS && box.y2 <= pallet.y2 + EPS && box.z >= pallet.z2 - EPS).map(box => products[box.productIndex].group ?? 1));
-    for (const group of groups) add(group, pallet);
-  }
+  for (const pallet of pallets) if (pallet.group != null) add(pallet.group, pallet);
   const sorted = [...spans].sort((a, b) => a[0] - b[0]);
   let previousEnd = -Infinity;
   for (const [group, span] of sorted) {
@@ -118,12 +196,14 @@ export function validateResult(input, result) {
   };
   const warn = message => warningSet.add(message);
   const { cargo, pallets } = normalized(result);
-  if (result.placements && result.sceneItems) {
-    const sceneCargo = result.sceneItems.filter(item => item.kind === 'cargo').map((item, index) => boxOf(item, index, 'cargo'));
-    if (sceneCargo.length !== cargo.length) fail('SCENE_COUNT_MISMATCH', '场景箱数与实际放置箱数不一致。');
-    for (let index = 0; index < Math.min(cargo.length, sceneCargo.length); index++) {
-      const raw = cargo[index], scene = sceneCargo[index];
-      if (raw.productIndex !== scene.productIndex || raw.containerIndex !== scene.containerIndex || !['x', 'y', 'z', 'l', 'w', 'h'].every(key => close(raw[key], scene[key]))) fail('SCENE_PLACEMENT_MISMATCH', '场景中的产品、货柜、位置或尺寸与实际放置结果不一致。', raw);
+  if (result.sceneItems) for (const [kind, items, placements] of [['cargo', cargo, result.placements], ['pallet', pallets, result.palletPlacements]]) {
+    if (!placements) continue;
+    const sceneItems = result.sceneItems.filter(item => item.kind === kind);
+    if (sceneItems.length !== items.length) fail('SCENE_COUNT_MISMATCH', kind === 'cargo' ? '场景箱数与实际放置箱数不一致。' : '场景托盘数与实际放置托盘数不一致。');
+    for (let index = 0; index < Math.min(items.length, sceneItems.length); index++) {
+      const raw = items[index], scene = boxOf(sceneItems[index], index, kind);
+      const sameItem = kind === 'pallet' ? raw.id === scene.id : raw.productIndex === scene.productIndex && raw.palletId === scene.palletId;
+      if (!sameItem || raw.containerIndex !== scene.containerIndex || !['x', 'y', 'z', 'l', 'w', 'h'].every(key => close(raw[key], scene[key]))) fail('SCENE_PLACEMENT_MISMATCH', '场景中的产品、托盘、货柜、位置或尺寸与实际放置结果不一致。', raw);
     }
   }
   const products = input.products ?? [], container = input.container ?? {};
@@ -162,7 +242,6 @@ export function validateResult(input, result) {
       if (box.orientation?.upsideDown || orientationCode?.endsWith('_INVERTED')) fail('ORIENTATION', '当前产品配置不允许倒置。', box);
       if (!finite(product.maxTopKg)) warn(`产品 ${product.sku ?? box.productIndex + 1} 未提供顶部承重，顶部承重未校验。`);
     } else {
-      if (!close(box.z, 0)) fail('PALLET_NOT_ON_FLOOR', '托盘必须落地，当前不允许叠托。', box);
       const p = input.pallet;
       if (p && ![[p.l, p.w], [p.w, p.l]].some(([l, w]) => close(l, box.l) && close(w, box.w))) fail('PALLET_DIMENSIONS', '托盘尺寸与输入不符。', box);
       if (p && !close(box.h, p.heightMm ?? 144)) fail('PALLET_HEIGHT', '托盘底板厚度与输入不符。', box);
@@ -187,6 +266,12 @@ export function validateResult(input, result) {
   if (finite(input.pallet?.qty) && pallets.length > input.pallet.qty) fail('PALLET_QUANTITY', '使用托盘数超过输入的可用托盘数量。');
   if (finite(result.palletsUsed) && result.palletsUsed !== pallets.length) fail('PALLET_COUNT_MISMATCH', '使用托盘汇总数与实际托盘位置不一致。');
   if (pallets.length && !finite(input.pallet?.maxLoadKg)) warn('采用默认托盘承重 1000 kg，未核实实际额定值。');
+  if (input.mode === 'pallet' && input.pallet?.allowStack === true) {
+    if (!hasStackLimits(input.pallet)) warn('未完整提供托盘自重、额定载重和整托顶部承重，不能叠托。');
+    if (input.pallet.edgeMm > 0) warn('托面留边后无法完整支撑同尺寸上托，不能叠托。');
+    if (products.some(product => !finite(product.maxTopKg))) warn('未填写顶部承重的产品不能用于叠托下层。');
+    if (pallets.some(p => p.z > EPS)) warn('整托叠放按满面支撑、面积分摊载荷估算，托盘脚局部受力与叉车举升空间仍需现场复核。');
+  }
 
   let minimumSupportRatio = cargo.length ? 1 : null;
   let maxInternalGapMm = 0, oversizedGapCount = 0;
@@ -202,9 +287,11 @@ export function validateResult(input, result) {
     maxInternalGapMm = Math.max(maxInternalGapMm, gapStats.maxInternalGapMm);
     oversizedGapCount += gapStats.oversizedGapCount;
     const groupMode = input.priorityGroupMode ?? 'virtual-wall';
+    if (input.mode === 'pallet' || palletBoxes.length) checkPallets(palletBoxes, cargoBoxes, input, fail);
     if (groupMode === 'virtual-wall') checkVirtualWalls(cargoBoxes, palletBoxes, products, fail);
     for (let i = 0; i < palletBoxes.length; i++) for (let j = 0; j < i; j++) {
       const a = palletBoxes[i], b = palletBoxes[j];
+      if (a.upper === b || b.upper === a) continue;
       const dx = Math.max(0, a.x - b.x2, b.x - a.x2), dy = Math.max(0, a.y - b.y2, b.y - a.y2);
       if (Math.hypot(dx, dy) + EPS < (input.pallet?.gap ?? 50)) fail('PALLET_GAP', '相邻托盘的最小净间距不足。', a);
     }
@@ -214,16 +301,17 @@ export function validateResult(input, result) {
       if (!surfaces.has(key)) surfaces.set(key, []);
       surfaces.get(key).push(box);
     }
-    for (const box of cargoBoxes) {
+    for (const box of boxes) {
+      if (box.kind === 'pallet' && close(box.z, 0)) continue;
       if (close(box.z, 0)) box.supportRatio = 1;
       else {
         const key = Math.round(box.z / EPS), rectangles = [];
         for (const zKey of [key - 1, key, key + 1]) for (const lower of surfaces.get(zKey) ?? []) {
-          if (lower === box || !close(lower.z2, box.z)) continue;
+          if (lower === box || !close(lower.z2, box.z) || (box.kind === 'pallet' && lower.kind !== 'cargo')) continue;
           const contact = contactRectangle(box, lower);
           if (contact) {
             rectangles.push(contact); box.supporters.push({ box: lower, area: contact.area });
-            if (groupMode === 'no-cross-stacking' && lower.kind === 'cargo' && (products[box.productIndex].group ?? 1) !== (products[lower.productIndex].group ?? 1)) fail('PRIORITY_CROSS_STACKING', '当前策略禁止不同装卸组上下接触堆叠。', box);
+            if (groupMode === 'no-cross-stacking' && box.kind === 'cargo' && lower.kind === 'cargo' && (products[box.productIndex].group ?? 1) !== (products[lower.productIndex].group ?? 1)) fail('PRIORITY_CROSS_STACKING', '当前策略禁止不同装卸组上下接触堆叠。', box);
           }
         }
         box.supportRatio = Math.min(1, unionArea(rectangles) / (box.l * box.w));
@@ -233,24 +321,21 @@ export function validateResult(input, result) {
       if (input.mode === 'pallet' && close(box.z, 0)) fail('CARGO_OFF_PALLET', '托盘模式中货物直接落在柜底，未装在托盘上。', box);
     }
     // Carry the complete load and longest stack path downward through each contact.
-    for (const box of [...cargoBoxes].sort((a, b) => b.z - a.z)) {
-      const product = products[box.productIndex];
-      if (product.stackable === false && box.layersAbove > 0) fail('NOT_STACKABLE', '不可堆叠产品上方仍有货物。', box);
-      if (finite(product.maxLayers) && box.layersAbove + 1 > product.maxLayers) fail('STACK_LAYERS', `以该箱为底的堆叠达 ${box.layersAbove + 1} 层，超过允许层数。`, box);
-      if (finite(product.maxTopKg) && box.topLoadKg > product.maxTopKg + EPS) fail('TOP_LOAD', `该箱累计顶载 ${box.topLoadKg.toFixed(2)} kg 超过 ${product.maxTopKg} kg。`, box);
+    for (const box of [...boxes].sort((a, b) => b.z - a.z)) {
+      if (box.kind === 'cargo') {
+        const product = products[box.productIndex];
+        if (product.stackable === false && box.layersAbove > 0) fail('NOT_STACKABLE', '不可堆叠产品上方仍有货物。', box);
+        if (finite(product.maxLayers) && box.layersAbove + 1 > product.maxLayers) fail('STACK_LAYERS', `以该箱为底的堆叠达 ${box.layersAbove + 1} 层，超过允许层数。`, box);
+        if (finite(product.maxTopKg) && box.topLoadKg > product.maxTopKg + EPS) fail('TOP_LOAD', `该箱累计顶载 ${box.topLoadKg.toFixed(2)} kg 超过 ${product.maxTopKg} kg。`, box);
+      } else {
+        const maxLoadKg = input.pallet?.maxLoadKg ?? 1000;
+        if (box.topLoadKg > maxLoadKg + EPS) fail('PALLET_LOAD', `托盘承载重量 ${box.topLoadKg.toFixed(2)} kg 超过 ${maxLoadKg} kg。`, box);
+      }
       const contactArea = box.supporters.reduce((sum, link) => sum + link.area, 0);
       for (const link of box.supporters) {
         link.box.topLoadKg += (box.weightKg + box.topLoadKg) * link.area / contactArea;
-        link.box.layersAbove = Math.max(link.box.layersAbove, box.layersAbove + 1);
+        link.box.layersAbove = Math.max(link.box.layersAbove, box.layersAbove + (box.kind === 'cargo' ? 1 : 0));
       }
-    }
-    for (const pallet of palletBoxes) {
-      const maxLoadKg = input.pallet?.maxLoadKg ?? 1000;
-      if (pallet.topLoadKg > maxLoadKg + EPS) fail('PALLET_LOAD', `托盘货物重量 ${pallet.topLoadKg.toFixed(2)} kg 超过 ${maxLoadKg} kg。`, pallet);
-      const members = cargoBoxes.filter(box => box.x >= pallet.x - EPS && box.x2 <= pallet.x2 + EPS && box.y >= pallet.y - EPS && box.y2 <= pallet.y2 + EPS && box.z >= pallet.z2 - EPS);
-      pallet.actualTotalHeightMm = Math.max(pallet.h, ...members.map(box => box.z2 - pallet.z));
-      if (finite(input.pallet?.maxH) && pallet.actualTotalHeightMm > input.pallet.maxH + EPS) fail('PALLET_TOTAL_HEIGHT', '实测含托高度超过输入上限。', pallet);
-      if (finite(pallet.totalHeightMm) && !close(pallet.totalHeightMm, pallet.actualTotalHeightMm)) fail('PALLET_HEIGHT_MISMATCH', '托盘汇总高度与实际箱体顶高不一致。', pallet);
     }
     const usedWeightKg = boxes.reduce((sum, box) => sum + box.weightKg, 0);
     if (usedWeightKg > container.kg + EPS) fail('CONTAINER_PAYLOAD', '柜内总重量超过货柜额定载重。', { containerIndex });

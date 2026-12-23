@@ -85,7 +85,14 @@ export type CargoSnapshot = {
   containerSafety?: ContainerSafety;
   looseCargoMaxGapMm: number;
   priorityGroupMode: "virtual-wall" | "no-cross-stacking" | "allow-stacking";
-  optimizationGoal: "complete-order" | "volume" | "weight-balance";
+  optimizationGoal:
+    | "complete-order"
+    | "volume"
+    | "weight-balance"
+    | "proportional"
+    | "max-count"
+    | "group-sku"
+    | "min-mixed";
   simulationTimeLimit: "fast" | "balanced" | "deep";
   pallet: {
     l: number;
@@ -98,6 +105,12 @@ export type CargoSnapshot = {
     heightMm?: number;
     emptyWeightKg?: number | null;
     maxLoadKg?: number | null;
+    edgeMm?: number;
+    toleranceMm?: number;
+    forkEntry?: "both" | "short" | "long";
+    allowStack?: boolean;
+    maxTopKg?: number | null;
+    conservative?: boolean;
   };
   result: CargoSnapshotResult | null;
   resultHash: string | null;
@@ -177,26 +190,43 @@ export function normalizeCargoSnapshot(value: unknown): CargoSnapshot {
     throw new Error("pallet must be an object");
   }
   const pallet = palletInput as Record<string, unknown>;
-  const palletExtras: Pick<
-    CargoSnapshot["pallet"],
-    "heightMm" | "emptyWeightKg" | "maxLoadKg"
-  > = {};
+  const palletExtras: Partial<CargoSnapshot["pallet"]> = {};
   if (pallet.heightMm !== undefined) {
     palletExtras.heightMm = finiteNumber(pallet.heightMm, "pallet.heightMm", {
       min: Number.MIN_VALUE,
       max: 2000,
     });
   }
-  for (const field of ["emptyWeightKg", "maxLoadKg"] as const) {
+  for (const field of ["emptyWeightKg", "maxLoadKg", "maxTopKg"] as const) {
     if (pallet[field] !== undefined) {
       palletExtras[field] =
         pallet[field] === null
           ? null
           : finiteNumber(pallet[field], `pallet.${field}`, {
-              min: field === "emptyWeightKg" ? 0 : Number.MIN_VALUE,
+              min: field === "maxLoadKg" ? Number.MIN_VALUE : 0,
               max: 100_000,
             });
     }
+  }
+  for (const field of ["edgeMm", "toleranceMm"] as const) {
+    if (pallet[field] !== undefined) {
+      palletExtras[field] = finiteNumber(pallet[field], `pallet.${field}`, {
+        integer: true,
+        min: 0,
+        max: 10_000,
+      });
+    }
+  }
+  if (pallet.forkEntry !== undefined) {
+    palletExtras.forkEntry = enumValue(pallet.forkEntry, "pallet.forkEntry", [
+      "both",
+      "short",
+      "long",
+    ] as const);
+  }
+  for (const field of ["allowStack", "conservative"] as const) {
+    if (pallet[field] !== undefined)
+      palletExtras[field] = booleanValue(pallet[field], `pallet.${field}`);
   }
   let containerSafety: ContainerSafety | undefined;
   if (input.containerSafety !== undefined) {
@@ -504,6 +534,9 @@ export function normalizeCargoSnapshot(value: unknown): CargoSnapshot {
       "complete-order",
       "volume",
       "weight-balance",
+      ...(input.mode === "pallet"
+        ? (["proportional", "max-count", "group-sku", "min-mixed"] as const)
+        : []),
     ] as const),
     simulationTimeLimit: enumValue(
       input.simulationTimeLimit,

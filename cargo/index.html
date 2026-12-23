@@ -44,6 +44,22 @@
 </style>
 <style>
 .main{width:100%;max-width:none;margin:0;padding-inline:clamp(12px,1.25vw,24px)}
+#palletFields{container-type:inline-size}
+#palletFields .dims{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+@container(min-width:580px){#palletFields .dims{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container(max-width:310px){#palletFields .dims{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:701px){
+  #loadSettings.is-pallet{grid-template-columns:repeat(12,minmax(0,1fr))}
+  #loadSettings.is-pallet>.field{grid-column:span 4}
+  #loadSettings.is-pallet>.field:first-child{grid-column:span 5}
+  #loadSettings.is-pallet>.field:nth-child(2){grid-column:span 3}
+  #loadSettings.is-pallet>#palletFields~.field{grid-column:span 6}
+}
+#palletHint{line-height:1.55;margin-top:6px}
+#palletHint.active{color:var(--blue)}
+#palletFields select:disabled{background:var(--bg);color:var(--muted)}
+.actions{flex-wrap:wrap;gap:8px 12px}.actions button{white-space:nowrap}
+#solveProgress{overflow-wrap:anywhere}
 @media(min-width:1180px){.workspace:not(.is-resizable){grid-template-columns:1fr}.cargo-load-details .resultlist{padding-inline:18px}}
 </style>
 </head>
@@ -55,7 +71,43 @@
 <div class="workspace">
 <section class="stack" id="cargoInputsStack">
 <div class="card"><div class="cardhead"><div><h2>产品清单</h2><div class="sub">尺寸单位 mm，重量单位 kg；装卸组 1 最先装入、最后卸出</div></div><button class="ghost" id="addProduct">＋ 添加产品</button></div><div class="tablewrap"><table class="products"><thead><tr><th>产品</th><th>长</th><th>宽</th><th>高</th><th>数量</th><th>单重</th><th title="允许水平旋转">旋转</th><th title="允许侧面装载">侧装</th><th>装卸组</th><th title="允许堆叠">堆叠</th><th title="最大堆叠层数">层数</th><th title="顶部承重 kg">顶载 kg</th><th></th></tr></thead><tbody id="productBody"></tbody></table></div></div>
-<div class="card"><div class="cardhead"><div><h2>装载条件</h2><div class="sub">选择柜型，并设置本次计算的边界条件</div></div></div><div class="settings"><div class="field"><label>集装箱柜型</label><select id="container"><option value="20GP">20GP · 5898 × 2352 × 2393</option><option value="40GP">40GP · 12032 × 2352 × 2393</option><option value="40HQ" selected>40HQ · 12032 × 2352 × 2698</option></select></div><div class="field"><label>集装箱数量</label><input id="containerQty" type="number" value="1" min="1" max="20"></div><div class="field"><label>散箱允许最大空隙</label><input value="50 mm（5 cm）" readonly aria-label="散箱允许最大空隙 50 毫米"></div><div class="field"><label>优先组分隔策略</label><select id="priorityGroupMode"><option value="virtual-wall" selected>虚拟墙 · 严格前后分区</option><option value="no-cross-stacking">禁止跨组叠放</option><option value="allow-stacking">允许后组叠在前组上方</option></select></div><div id="palletFields" class="full hidden"><div class="dims"><div class="field"><label>托盘长</label><input id="palletL" type="number" value="1200"></div><div class="field"><label>托盘宽</label><input id="palletW" type="number" value="1000"></div><div class="field"><label>含托最大高度</label><input id="palletH" type="number" value="1800"></div><div class="field"><label>托盘数量</label><input id="palletQty" type="number" value="20"></div><div class="field"><label for="palletThickness">托盘底板厚度（mm）</label><input id="palletThickness" type="number" value="144" min="1" max="2000" placeholder="未填写，未校验"></div><div class="field"><label for="palletEmptyKg">托盘自重（kg）</label><input id="palletEmptyKg" type="number" value="" min="0" max="100000" placeholder="未填写，未校验"></div><div class="field"><label for="palletMaxLoadKg">托盘额定载重（kg）</label><input id="palletMaxLoadKg" type="number" value="" min="1" max="100000" placeholder="未填写，未校验"></div><div class="field"><label>卡板最小净间距</label><input id="palletGap" type="number" value="50" min="50" step="10"></div><div class="field"><label>托盘码放模式</label><select id="palletPackingMode"><option value="single-sku">同样货物放同样托盘</option><option value="mixed-max" selected>不同货物混装 · 最大利用率</option></select></div><div class="field"><label>托盘散货</label><select id="allowLooseCargo"><option value="true" selected>允许托盘上放散货</option><option value="false">不允许托盘上放散货</option></select></div></div></div><div class="field"><label>优化目标</label><select id="optimizationGoal"><option value="complete-order">优先装完订单</option><option value="volume">优先体积利用率</option><option value="weight-balance">优先重量均衡</option></select></div><div class="field"><label>模拟计算时限</label><select id="simulationTimeLimit"><option value="fast">快速 · 5 秒</option><option value="balanced" selected>平衡 · 30 秒</option><option value="deep">深度 · 2 分钟</option></select></div><details class="full" id="operationalFields"><summary>实际柜门、地板与重心限制（选填）</summary><div class="settings"><div class="field"><label for="doorWidthMm">柜门净宽（mm）</label><input id="doorWidthMm" type="number" value="" min="1" max="50000" placeholder="未填写，未校验"></div><div class="field"><label for="doorHeightMm">柜门净高（mm）</label><input id="doorHeightMm" type="number" value="" min="1" max="50000" placeholder="未填写，未校验"></div><div class="field"><label for="maxFloorLoadKgM2">地板承载限值（kg/m²）</label><input id="maxFloorLoadKgM2" type="number" value="" min="1" max="100000" placeholder="未填写，未校验"></div><div class="field"><label for="maxLongitudinalOffsetMm">纵向重心偏移上限（mm）</label><input id="maxLongitudinalOffsetMm" type="number" value="" min="0" max="50000" placeholder="未填写，未校验"></div><div class="field"><label for="maxLateralOffsetMm">横向重心偏移上限（mm）</label><input id="maxLateralOffsetMm" type="number" value="" min="0" max="50000" placeholder="未填写，未校验"></div><div class="sub full">限值应取实际柜体和运输要求；未填写的项目不会标为已校验。地板载荷按底层外轮廓面积估算，不代替托盘脚、轮子的局部承载校核。</div></div></details><div class="notice"><strong>默认安全规则：</strong>目标箱间隙为 0，50 mm 仅为无法消除时的上限；先把柜内最深处的一段由下到上装紧，再逐段向柜门推进。装卸组 1 最先装入、最后卸出；同时校验朝向、完整支撑、不可堆叠、最大层数、顶部承重、柜体载重、重心与多柜分配。</div></div><div class="actions"><button class="primary" id="solve">生成装柜方案</button><small id="shareStatus">计算完成后自动生成短测试网址</small></div></div>
+<div class="card"><div class="cardhead"><div><h2>装载条件</h2><div class="sub">选择柜型，并设置本次计算的边界条件</div></div></div><div class="settings" id="loadSettings">
+<div class="field"><label for="container">集装箱柜型</label><select id="container"><option value="20GP">20GP · 5898 × 2352 × 2393</option><option value="40GP">40GP · 12032 × 2352 × 2393</option><option value="40HQ" selected>40HQ · 12032 × 2352 × 2698</option></select></div>
+<div class="field"><label for="containerQty">集装箱数量</label><input id="containerQty" type="number" value="1" min="1" max="20"></div>
+<div class="field" id="looseGapField"><label for="looseCargoMaxGap">散箱允许最大空隙（mm）</label><input id="looseCargoMaxGap" type="number" value="50" min="0" max="10000"></div>
+<div class="field"><label for="priorityGroupMode">优先组分隔策略</label><select id="priorityGroupMode"><option value="virtual-wall" selected>虚拟墙 · 严格前后分区</option><option value="no-cross-stacking">禁止跨组叠放</option><option value="allow-stacking">允许后组叠在前组上方</option></select></div>
+<div id="palletFields" class="full hidden">
+  <div class="dims">
+    <div class="field"><label for="palletL">托盘长（mm）</label><input id="palletL" type="number" value="1200" min="1" max="50000"></div>
+    <div class="field"><label for="palletW">托盘宽（mm）</label><input id="palletW" type="number" value="1000" min="1" max="50000"></div>
+    <div class="field"><label for="palletH">含托最大高度（mm）</label><input id="palletH" type="number" value="1800" min="1" max="50000"></div>
+    <div class="field"><label for="palletQty">整单可用托盘数</label><input id="palletQty" type="number" value="20" min="1" max="10000"></div>
+    <div class="field"><label for="palletThickness">托盘底板厚度（mm）</label><input id="palletThickness" type="number" value="144" min="1" max="2000"></div>
+    <div class="field"><label for="palletGap">托盘最小净间距（mm）</label><input id="palletGap" type="number" value="50" min="50" max="10000"></div>
+    <div class="field"><label for="palletEmptyKg">托盘自重（kg）</label><input id="palletEmptyKg" type="number" min="0" max="100000" step="any" placeholder="未填写，未校验"></div>
+    <div class="field"><label for="palletMaxLoadKg">托盘额定载重（kg）</label><input id="palletMaxLoadKg" type="number" min="1" max="100000" step="any" placeholder="未填写，未校验"></div>
+    <div class="field"><label for="palletPackingMode">托盘码放模式</label><select id="palletPackingMode"><option value="single-sku">每托仅限同款</option><option value="mixed-max" selected>允许同组多款混装</option></select></div>
+    <div class="field"><label for="allowLooseCargo">尾数散箱</label><select id="allowLooseCargo"><option value="true" selected>允许不满层</option><option value="false">仅同款同向整层</option></select></div>
+    <div class="field"><label for="palletEdgeMm">托盘每边留空（mm）</label><input id="palletEdgeMm" type="number" value="0" min="0" max="10000"></div>
+    <div class="field"><label for="palletToleranceMm">长宽高各加公差（mm）</label><input id="palletToleranceMm" type="number" value="0" min="0" max="10000"></div>
+    <div class="field"><label for="palletForkEntry">进叉方向</label><select id="palletForkEntry"><option value="both">长短边均可</option><option value="short">从短边进叉</option><option value="long">从长边进叉</option></select></div>
+    <div class="field"><label for="palletConservative">现场保守模式</label><select id="palletConservative"><option value="false">关闭 · 按原设置</option><option value="true">开启 · 正放留边</option></select></div>
+    <div class="field"><label for="palletAllowStack">整托叠放</label><select id="palletAllowStack"><option value="false">禁止叠托</option><option value="true">允许两层叠托</option></select></div>
+    <div class="field"><label for="palletMaxTopKg">整托顶部承重（kg）</label><input id="palletMaxTopKg" type="number" min="0" max="100000" step="any" placeholder="叠托时需填写"></div>
+  </div>
+  <div class="sub" id="palletHint" role="status"></div>
+</div>
+<div class="field"><label for="optimizationGoal">优化目标</label><select id="optimizationGoal"></select></div>
+<div class="field"><label for="simulationTimeLimit">模拟计算时限</label><select id="simulationTimeLimit"><option value="fast">快速 · 5 秒</option><option value="balanced" selected>平衡 · 30 秒</option><option value="deep">深度 · 2 分钟</option></select></div>
+<div class="sub full hidden" id="palletGoalHint"></div>
+<details class="full" id="operationalFields"><summary>实际柜门、地板与重心限制（选填）</summary><div class="settings">
+<div class="field"><label for="doorWidthMm">柜门净宽（mm）</label><input id="doorWidthMm" type="number" value="" min="1" max="50000" placeholder="未填写，未校验"></div>
+<div class="field"><label for="doorHeightMm">柜门净高（mm）</label><input id="doorHeightMm" type="number" value="" min="1" max="50000" placeholder="未填写，未校验"></div>
+<div class="field"><label for="maxFloorLoadKgM2">地板承载限值（kg/m²）</label><input id="maxFloorLoadKgM2" type="number" value="" min="1" max="100000" placeholder="未填写，未校验"></div>
+<div class="field"><label for="maxLongitudinalOffsetMm">纵向重心偏移上限（mm）</label><input id="maxLongitudinalOffsetMm" type="number" value="" min="0" max="50000" placeholder="未填写，未校验"></div>
+<div class="field"><label for="maxLateralOffsetMm">横向重心偏移上限（mm）</label><input id="maxLateralOffsetMm" type="number" value="" min="0" max="50000" placeholder="未填写，未校验"></div><div class="sub full">限值取自实际柜体及运输要求。未填写的项目不做校验。地板载荷按底层外轮廓面积估算，未校核托盘脚、轮子的局部承载。</div></div></details>
+<div class="notice"><strong>装载规则</strong> · <span id="packingHint">相邻散箱尽量靠紧，余隙受上方设置限制。</span>从柜头到柜门逐段由下向上装，装卸组 1 先装后卸。未填写的承重、柜门和重心限值需现场复核。</div></div>
+<div class="actions"><button class="primary" id="solve">生成装柜方案</button><small id="shareStatus">计算完成后自动生成短测试网址</small></div></div>
 <div class="card cargo-load-details"><div class="cardhead"><div><h2>装载明细</h2><div class="sub">按 SKU 汇总本次方案</div></div></div><div class="resultlist" id="resultList"><div class="resultrow head"><span>产品</span><span>已装</span><span>剩余</span><span>状态</span></div><div style="padding:25px 0;text-align:center;color:var(--muted)">计算后显示明细</div></div><div id="warning" class="warning hidden"></div></div>
 </section>
 <div class="workspace-splitter" id="workspaceSplitter" role="separator" aria-orientation="vertical" aria-label="调整产品与方案预览宽度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="56" tabindex="0" title="拖动调整宽度；双击恢复默认比例"></div>
@@ -63,7 +115,7 @@
 <div class="card"><div class="cardhead"><div><h2>方案预览</h2><div class="sub" id="resultSub">等待计算</div></div><div style="display:flex;gap:8px;align-items:center"><span class="simtag">独立校验 / Three.js WebGL</span><button class="ghost" id="exportBtn">导出清单</button></div></div><div class="metrics"><div class="metric"><span>已装 / 总数</span><strong id="loadedMetric">—</strong></div><div class="metric"><span>体积利用率</span><strong id="volumeMetric">—</strong></div><div class="metric"><span>重量利用率</span><strong id="weightMetric">—</strong></div><div class="metric"><span>使用柜数</span><strong id="containerMetric">—</strong></div></div><div id="planDiagnostics" class="plan-diagnostics"><span class="diagnostic-chip">计算后显示每柜重心与门口空余</span></div><div class="orientation-summary"><span class="head">虚拟车头：里面 / 先装</span><b>装载方向：柜门 → 柜头</b><span class="door">双开柜门：装卸口 / 后装</span></div><div class="viewer"><div class="toolbar"><div class="pills"><button class="active" data-view="3d">3D 视图</button><button data-view="top">俯视图</button><button data-view="side">侧视图</button></div><div class="viewinfo">拖动视角 · 滚轮缩放</div></div><div id="empty" class="empty"><div><strong>还没有计算结果</strong>点击“生成装柜方案”查看三维布局</div></div><div id="scene" class="scene hidden"><div id="containers"></div></div><div id="renderStatus" class="render-status hidden"></div><div id="dimensionNote" class="dimension-note hidden"></div></div><div class="legend" id="legend"></div></div>
 </section>
 </div></main></div>
-<script src="/cargo/assets/index-D5jndoPs.js"></script>
+<script src="/cargo/assets/index-D5jndoPs.js?v=pallet-1"></script>
 <script>
 const cargoPanelLimits={left:620,right:560,splitter:14,defaultRatio:.56,breakpoint:1180};
 function clampCargoPanelLeft(totalWidth,requestedLeft){const maxLeft=totalWidth-cargoPanelLimits.right-cargoPanelLimits.splitter;return Math.min(maxLeft,Math.max(cargoPanelLimits.left,requestedLeft))}
@@ -89,11 +141,43 @@ function isProductCheckbox(key){return key==='rotate'||key==='side'||key==='stac
 function syncProductsFromForm(){body.querySelectorAll('input[data-i][data-k]').forEach(input=>{let i=+input.dataset.i,k=input.dataset.k;if(products[i]&&k)products[i][k]=isProductCheckbox(k)?input.checked:k==='maxTopKg'&&input.value===''?null:+input.value})}
 renderProducts();body.addEventListener('change',e=>{let i=+e.target.dataset.i,k=e.target.dataset.k;if(k&&products[i]){products[i][k]=isProductCheckbox(k)?e.target.checked:k==='maxTopKg'&&e.target.value===''?null:+e.target.value;if(k==='group')renderProducts()}});body.addEventListener('click',e=>{if(e.target.dataset.remove!==undefined){products.splice(+e.target.dataset.remove,1);renderProducts()}});
 document.getElementById('addProduct').onclick=()=>{let n=products.length+1;products.push({name:`新产品 ${n}`,sku:`SKU-${1000+n}`,l:500,w:400,h:300,q:100,kg:10,rotate:true,side:false,color:colors[products.length%colors.length],...defaultSafety});renderProducts()};
-document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-mode]').forEach(x=>x.classList.remove('active'));b.classList.add('active');mode=b.dataset.mode;document.getElementById('palletFields').classList.toggle('hidden',mode!=='pallet')});
+const cargoGoals={
+  loose:{'complete-order':'优先装完订单',volume:'优先体积利用率','weight-balance':'优先重量均衡'},
+  pallet:{'complete-order':'整单少用柜',proportional:'按比例齐发','max-count':'优先多装箱','group-sku':'同款集中','min-mixed':'最少混托'}
+};
+const palletGoalHints={
+  'complete-order':'优先用较少货柜装完订单。装不完时，尽量兼顾各款发货比例。',
+  proportional:'尽量让各款的已装数量占该款订单的比例相近。',
+  'max-count':'优先装入更多箱，体积较大的产品可能留到下一批。',
+  'group-sku':'同款货物优先集中码放，方便按款分拣。',
+  'min-mixed':'尽量减少混装托盘。完全禁止混装可选择“每托仅限同款”。'
+};
+const rememberedGoal={loose:'complete-order',pallet:'complete-order'};
+const goalField=document.getElementById('optimizationGoal');
+function setCargoMode(next,goal=rememberedGoal[next]){
+  mode=next;
+  const palletMode=mode==='pallet';
+  document.querySelectorAll('[data-mode]').forEach(button=>button.classList.toggle('active',button.dataset.mode===mode));
+  document.getElementById('loadSettings').classList.toggle('is-pallet',palletMode);
+  document.getElementById('palletFields').classList.toggle('hidden',!palletMode);
+  document.getElementById('looseGapField').classList.toggle('hidden',palletMode);
+  document.getElementById('palletGoalHint').classList.toggle('hidden',!palletMode);
+  document.getElementById('packingHint').textContent=palletMode
+    ?'整单共用托盘库存，每托仅放同一装卸组的货物。'
+    :'相邻散箱尽量靠紧，余隙受上方设置限制。';
+  goalField.replaceChildren(...Object.entries(cargoGoals[mode]).map(([id,label])=>new Option(label,id)));
+  goalField.value=rememberedGoal[mode]=Object.hasOwn(cargoGoals[mode],goal)?goal:'complete-order';
+  updateSearchModeHint();
+}
+goalField.onchange=()=>{rememberedGoal[mode]=goalField.value;updateSearchModeHint()};
+document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>setCargoMode(button.dataset.mode));
+document.getElementById('palletFields').addEventListener('input',updateSearchModeHint);
+setCargoMode(mode);
 const capacities={"20GP":{v:33.2,kg:28200,l:5898,w:2352,h:2393},"40GP":{v:67.7,kg:26700,l:12032,w:2352,h:2393},"40HQ":{v:76.3,kg:26500,l:12032,w:2352,h:2698}};
 const operationalFieldIds=['doorWidthMm','doorHeightMm','maxFloorLoadKgM2','maxLongitudinalOffsetMm','maxLateralOffsetMm'];
 function optionalLimit(id,min=0,max=50000){
   const field=document.getElementById(id);
+  if(field.validity.badInput)throw new Error((field.labels?.[0]?.textContent||'限制')+'须填写有效数字。');
   if(field.value.trim()==='')return null;
   const value=Number(field.value);
   if(!Number.isFinite(value)||value<min||value>max)throw new Error((field.labels?.[0]?.textContent||'限制')+'超出允许范围。');
@@ -107,14 +191,22 @@ function containerSafetyFromForm(){
 function palletSafetyFromForm(){
   const heightMm=optionalLimit('palletThickness',1,2000);
   if(heightMm===null)throw new Error('请填写托盘底板厚度。');
-  return {heightMm,emptyWeightKg:optionalLimit('palletEmptyKg',0,100000),maxLoadKg:optionalLimit('palletMaxLoadKg',1,100000)};
+  return {
+    heightMm,emptyWeightKg:optionalLimit('palletEmptyKg',0,100000),maxLoadKg:optionalLimit('palletMaxLoadKg',1,100000),
+    edgeMm:optionalLimit('palletEdgeMm',0,10000)??0,
+    toleranceMm:optionalLimit('palletToleranceMm',0,10000)??0,
+    forkEntry:document.getElementById('palletForkEntry').value,
+    allowStack:document.getElementById('palletAllowStack').value==='true',
+    maxTopKg:optionalLimit('palletMaxTopKg',0,100000),
+    conservative:document.getElementById('palletConservative').value==='true'
+  };
 }
 function validateInputs(type){let invalid=products.find(p=>![p.l,p.w,p.h,p.q].every(Number.isInteger)||![p.l,p.w,p.h,p.q,p.kg].every(v=>v>0));if(invalid)return `${invalid.sku} 的长、宽、高、数量必须为正整数，单重必须大于 0。`;let invalidSafety=products.find(p=>!Number.isInteger(p.group)||p.group<1||p.group>99||!Number.isInteger(p.maxLayers)||p.maxLayers<1||p.maxLayers>99||(p.maxTopKg!==null&&(!Number.isFinite(p.maxTopKg)||p.maxTopKg<0||p.maxTopKg>100000)));if(invalidSafety)return `${invalidSafety.sku} 的装卸组、最大层数或顶部承重不合法。`;let cq=+document.getElementById('containerQty').value;if(!Number.isInteger(cq)||cq<1||cq>20)return '集装箱数量必须是 1–20 的整数。';if(mode==='pallet'){let values=['palletL','palletW','palletH','palletQty','palletGap'].map(id=>+document.getElementById(id).value);if(!values.every(Number.isInteger)||values.some(v=>v<=0))return '托盘尺寸、数量和净间距必须为正整数。';if(values[2]>capacities[type].h)return `含托最大高度不能超过 ${type} 柜内高度 ${capacities[type].h} mm。`;if(values[4]<50)return '卡板最小净间距不能小于 50 mm。'}return ''}
 function cargoInputFromForm(){
   const type=document.getElementById('container').value,cap=capacities[type];
   const gap=Number(document.getElementById('looseCargoMaxGap').value);
   if(!Number.isInteger(gap)||gap<0||gap>10000)throw new Error('散箱允许最大空隙必须是 0–10000 的整数。');
-  return {
+  const input={
     mode,products:products.map(product=>({...product})),
     priorityGroupMode:document.getElementById('priorityGroupMode').value,
     looseCargoMaxGapMm:gap,
@@ -129,6 +221,19 @@ function cargoInputFromForm(){
       allowLooseCargo:document.getElementById('allowLooseCargo').value==='true'
     }:undefined
   };
+  // Only the run copy receives overrides. The form and share link keep the user's settings.
+  const pallet=input.pallet;
+  if(pallet){
+    if(!Number.isInteger(pallet.edgeMm)||!Number.isInteger(pallet.toleranceMm))throw new Error('每边留空和箱体公差须为整数毫米。');
+    if(pallet.conservative){
+      pallet.edgeMm=Math.max(10,pallet.edgeMm);
+      pallet.allowStack=false;
+      input.products.forEach(product=>product.side=false);
+    }
+    if(2*pallet.edgeMm>=Math.min(pallet.l,pallet.w))throw new Error('两侧留空已占满托盘，请减小每边留空或调整托盘尺寸。');
+    if(pallet.heightMm>=pallet.maxH)throw new Error('托盘底板厚度必须小于含托最大高度。');
+  }
+  return input;
 }
 function acceptCargoResult(input,solverResult){
   if(!solverResult.audit?.valid)throw new Error('方案未通过独立校验，不能显示为可执行方案。');
@@ -151,16 +256,28 @@ solveProgress.id='solveProgress';solveProgress.setAttribute('role','status');sol
 cancelSolve.after(solveProgress);
 cancelSolve.onclick=()=>{activeCargoRun?.cancel();cancelSolve.disabled=true;solveProgress.textContent='正在保留已校验方案…'};
 function updateSearchModeHint(){
-  document.getElementById('optimizationGoal').disabled=mode==='pallet';
-  document.getElementById('optimizationGoal').title=mode==='pallet'?'托盘模式当前使用安全基线，尚不支持多策略目标优化':'';
+  if(mode!=='pallet')return;
+  document.getElementById('palletGoalHint').textContent=palletGoalHints[goalField.value];
+  const conservative=document.getElementById('palletConservative').value==='true';
+  const stack=document.getElementById('palletAllowStack'),hint=document.getElementById('palletHint');
+  stack.disabled=conservative;
+  stack.options[1].text=conservative?'保守模式禁止叠托':'允许两层叠托';
+  hint.classList.toggle('active',conservative);
+  hint.textContent=conservative
+    ?'保守模式生效 · 全部正放，每边留空 '+Math.max(10,+document.getElementById('palletEdgeMm').value)+' mm，禁止叠托。关闭后恢复原设置。'
+    :stack.value==='true'
+      ?'叠托限两层。请填写自重、额定载重、整托顶部承重及下托各箱顶载。仅在下层齐平、完整支撑且满足承重等约束时叠放。'
+      :'保守模式下每边至少留 10 mm，全部正放且禁止叠托。';
+  const tolerance=+document.getElementById('palletToleranceMm').value;
+  if(tolerance>0)hint.textContent+=' 计算尺寸已在箱长、宽、高各加 '+tolerance+' mm。';
 }
-document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',updateSearchModeHint));
 async function solve(){
   syncProductsFromForm();
   if(!products.length)return;
   const error=validateInputs(document.getElementById('container').value);
   if(error){alert(error);return}
   const generation=++cargoRunGeneration,btn=document.getElementById('solve');
+  resetPalletGuide();
   activeCargoRun?.cancel();
   const locked=[...document.querySelectorAll('.stack:first-child input,.stack:first-child select,.stack:first-child button,[data-mode],#exportBtn')].filter(element=>element!==cancelSolve).map(element=>[element,element.disabled]);
   locked.forEach(([element])=>element.disabled=true);
@@ -173,19 +290,24 @@ async function solve(){
   try{
     const input=cargoInputFromForm(),snapshot=cargoSnapshotFromForm();
     snapshot.result=null;
-    const {runCargoPlan}=await import('./solver/client.js?v=20260922-4');
+    const {runCargoPlan}=await import('./solver/client.js?v=pallet-1');
     if(generation!==cargoRunGeneration)return;
     activeCargoRun=runCargoPlan(input,{onProgress:progress=>{
       if(generation!==cargoRunGeneration)return;
       const count=progress.best?.loadedByProduct.reduce((sum,value)=>sum+value,0);
-      solveProgress.textContent='已试算 '+(progress.attempts??0)+' 个策略'+(count!==undefined?' · 最好方案 '+count+' 箱':'');
+      solveProgress.textContent='已试算 '+(progress.attempts??0)+' 次'+(count!==undefined?' · 最好方案 '+count+' 箱':'');
     }});
     const result=await activeCargoRun.promise;
     if(generation!==cargoRunGeneration)return;
     acceptCargoResult(input,result);
     const labels={completed:'搜索完成（未证明最优）','time-limit':'达到时限，保留最好方案',cancelled:'已停止，保留最好方案',error:'优化中断，保留已校验方案'};
     solveProgress.textContent=(labels[result.search?.stopReason]||'计算完成')+' · '+(result.search?.attempts??0)+' 次试算';
-    if(mode==='pallet')solveProgress.textContent+=' · 托盘安全基线';
+    if(mode==='pallet'&&result.search){
+      const strategy=result.search.strategy;
+      const name=({'pallet-stack':'整托叠放','pallet-grid':'规则排列',baseline:'原始排法','empty-after-rejection':'无有效排法'})[strategy]
+        ??cargoGoals.pallet[strategy?.replace(/^pallet-/,'')]??strategy;
+      solveProgress.textContent+=' · '+result.search.validCandidates+' 个方案通过校验 · 采用'+name;
+    }
     if(restoring)compareRestoredCargoAudit();
     else await persistCargoSnapshot({...snapshot,result:window.latestCargoAudit});
   }catch(error){
@@ -214,10 +336,36 @@ function renderResult(rows,loaded,all,vRate,wRate,cq,type,plan,solverResult){let
 const stepPanel=document.createElement('div');
 stepPanel.id='loadingSteps';stepPanel.className='notice hidden';stepPanel.style.margin='12px 16px';
 document.getElementById('legend').after(stepPanel);
+const guideHost=document.createElement('div');
+guideHost.id='palletGuide';
+guideHost.hidden=true;
+stepPanel.closest('.card').after(guideHost);
+let selectGuide;
+function resetPalletGuide(){
+  if(!guideHost.hidden)window.cargoViewer.highlightPallet(null);
+  guideHost.hidden=true;
+  guideHost.replaceChildren();
+  selectGuide=null;
+}
+function markStale(){
+  if(!window.latestCargoResult)return;
+  resetPalletGuide();
+  stepPanel.classList.add('hidden');
+  window.latestCargoResult=null;
+  document.getElementById('resultSub').textContent='条件已变更，旧图仅供参考，请重新计算';
+}
+document.getElementById('cargoInputsStack').addEventListener('input',markStale);
+document.addEventListener('click',e=>{if(e.target.closest('[data-mode],#addProduct,[data-remove]'))markStale()});
+document.getElementById('scene').addEventListener('palletpick',e=>{
+  if(!selectGuide)return;
+  selectGuide(e.detail);
+  window.cargoViewer.highlightPallet(e.detail);
+});
 async function showLoadingSteps(input,result){
   const {sceneAtLoadingStep}=await import('./solver/export.js?v=20260922-5');
   if(window.latestCargoResult!==result)return;
   const steps=result.loadingSteps||[];
+  let partial=false;
   stepPanel.classList.toggle('hidden',steps.length===0);
   if(!steps.length)return;
   const containers=[...new Set(steps.map(step=>step.containerIndex))];
@@ -230,6 +378,8 @@ async function showLoadingSteps(input,result){
     description.textContent=step?'第 '+n+' / '+list.length+' 步 · '+(step.kind==='pallet'?'整托 '+step.cartonCount+' 箱':input.products[step.productIndex].sku)+' · 坐标 ('+step.x+', '+step.y+', '+step.z+') mm':'尚未装入此柜';
     if(!render)return;
     const shown=list.slice(0,n),sceneItems=sceneAtLoadingStep(result,ci,n);
+    partial=n<list.length;
+    if(step?.palletId)selectGuide?.(step.palletId);
     window.cargoViewer.render({container:input.container,containerCount:Math.max(1,result.metrics.containersUsed),products:input.products,plan:{placements:[],pallets:[]},sceneItems});
     document.getElementById('renderStatus').textContent='步骤演示 · 柜 '+(ci+1)+' 已装入 '+shown.reduce((sum,step)=>sum+step.cartonCount,0)+' 箱 / 本柜 '+list.reduce((sum,step)=>sum+step.cartonCount,0)+' 箱';
   }
@@ -237,11 +387,28 @@ async function showLoadingSteps(input,result){
   select.onchange=()=>{selectContainer();update(true)};
   range.oninput=()=>update(true);
   document.getElementById('showFullPlan').onclick=()=>{
+    partial=false;
     range.value=range.max;update(false);
     window.cargoViewer.render({container:input.container,containerCount:Math.max(1,result.metrics.containersUsed),products:input.products,plan:{placements:[],pallets:[]},sceneItems:result.sceneItems});
     document.getElementById('renderStatus').textContent='已渲染 '+result.placements.length+' / 已装 '+result.placements.length+' 箱'+(result.palletsUsed?' · '+result.palletsUsed+' 托':'');
   };
   selectContainer();
+  if(input.mode==='pallet'){
+    try {
+      const {renderPalletGuide}=await import('./solver/pallet-guide.js?v=pallet-1');
+      if(window.latestCargoResult!==result)return;
+      guideHost.hidden=false;
+      selectGuide=renderPalletGuide(guideHost,input,result,(id,ci)=>{
+        select.value=String(ci);
+        selectContainer();
+        if(partial)document.getElementById('showFullPlan').click();
+        window.cargoViewer.highlightPallet(id);
+      });
+    } catch(error){
+      guideHost.hidden=false;
+      guideHost.textContent='作业指导加载失败，请刷新重试。'+error.message;
+    }
+  }
 }
 document.getElementById('exportBtn').textContent='导出装载步骤';
 document.getElementById('exportBtn').onclick=async()=>{
@@ -251,19 +418,6 @@ document.getElementById('exportBtn').onclick=async()=>{
   const link=document.createElement('a');link.href=url;link.download='cargo-loading-steps.csv';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-</script>
-<script>
-// Turn the displayed loose-cargo gap into a real solver input.
-const looseGapField=document.querySelector('input[aria-label^="散箱允许最大空隙"]');
-if(looseGapField){
-  looseGapField.readOnly=false;
-  looseGapField.type='number';
-  looseGapField.id='looseCargoMaxGap';
-  looseGapField.value='50';
-  looseGapField.min='0';
-  looseGapField.step='10';
-  looseGapField.closest('.field').querySelector('label').textContent='散箱允许最大空隙（mm）';
-}
 </script>
 <script>
 function cargoSnapshotFromForm(){
@@ -337,15 +491,11 @@ async function persistCargoSnapshot(snapshot=cargoSnapshotFromForm()){
 }
 function applyCargoSnapshot(snapshot){
   products=snapshot.products.map(product=>({group:1,stackable:true,maxLayers:99,maxTopKg:null,...product}));
-  mode=snapshot.mode;
   renderProducts();
-  document.querySelectorAll('[data-mode]').forEach(button=>button.classList.toggle('active',button.dataset.mode===mode));
-  document.getElementById('palletFields').classList.toggle('hidden',mode!=='pallet');
   document.getElementById('container').value=snapshot.containerType;
   document.getElementById('containerQty').value=snapshot.containerQty;
   document.getElementById('looseCargoMaxGap').value=snapshot.looseCargoMaxGapMm;
   document.getElementById('priorityGroupMode').value=snapshot.priorityGroupMode||'virtual-wall';
-  document.getElementById('optimizationGoal').value=snapshot.optimizationGoal;
   document.getElementById('simulationTimeLimit').value=snapshot.simulationTimeLimit;
   document.getElementById('palletL').value=snapshot.pallet.l;
   document.getElementById('palletW').value=snapshot.pallet.w;
@@ -358,7 +508,13 @@ function applyCargoSnapshot(snapshot){
   document.getElementById('palletThickness').value=snapshot.pallet.heightMm??144;
   document.getElementById('palletEmptyKg').value=snapshot.pallet.emptyWeightKg??'';
   document.getElementById('palletMaxLoadKg').value=snapshot.pallet.maxLoadKg??'';
-  updateSearchModeHint();
+  document.getElementById('palletEdgeMm').value=snapshot.pallet.edgeMm??0;
+  document.getElementById('palletToleranceMm').value=snapshot.pallet.toleranceMm??0;
+  document.getElementById('palletForkEntry').value=snapshot.pallet.forkEntry??'both';
+  document.getElementById('palletAllowStack').value=String(snapshot.pallet.allowStack??false);
+  document.getElementById('palletMaxTopKg').value=snapshot.pallet.maxTopKg??'';
+  document.getElementById('palletConservative').value=String(snapshot.pallet.conservative??false);
+  setCargoMode(snapshot.mode,snapshot.optimizationGoal);
 }
 function compareRestoredCargoAudit(){
   const snapshot=window.restoredCargoSnapshot;
@@ -370,6 +526,9 @@ function compareRestoredCargoAudit(){
   const message=document.createElement('span');
   message.textContent=!snapshot.result?'旧网址仅含条件，已用当前求解器重算':matches?'复算布局与数量一致':!sameVersion?'算法版本已更新，已按原条件复算':!snapshot.result.layoutFingerprint?'旧网址未保存布局指纹，无法核实逐箱位置一致':'本次布局与保存结果不同；时限或设备速度可能影响候选，请按此网址反馈';
   message.style.color=matches?'var(--green)':'var(--amber)';
+  if(snapshot.mode==='pallet'&&!Object.hasOwn(cargoGoals.pallet,snapshot.optimizationGoal)){
+    message.textContent='旧版未执行此托盘目标，本次按“整单少用柜”复算。';
+  }
   document.getElementById('shareStatus').append(message);
 }
 async function restoreCargoSnapshotFromUrl(){

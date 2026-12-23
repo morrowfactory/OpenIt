@@ -2,7 +2,9 @@ import {
   allowedOrientations, applyTopLoad, boxesOverlap, canPassDoor, computeContainerDiagnostics,
   computeLooseGapStats, directSupportItems, makeBox, normalizeInput, solveBaseline,
   supportRatio, toBrowserResult, validateStackSafety,
-} from "./core.js";
+} from "./core.js?v=pallet-1";
+
+import { palletSearch, palletScore } from './pallet-search.js?v=pallet-1';
 
 const EPS = 1e-6;
 const volume = box => box.length * box.width * box.height;
@@ -64,6 +66,7 @@ function summarize(result, input) {
 /** Positive means a improves b. Only independently validated candidates belong here. */
 export function comparePlans(a, b, input) {
   if (!b) return 1;
+  if (input.mode === 'pallet') return lexicographic(palletScore(a,input),palletScore(b,input));
   const left = summarize(a, input), right = summarize(b, input);
   const score = value => {
     const first = input.optimizationGoal === "volume" ? [value.volume, value.count] : [value.count, value.complete];
@@ -227,10 +230,21 @@ export function* searchPlans(input, controls = {}) {
     const audit = controls.validate(input, result);
     return typeof audit === "boolean" ? audit : audit.valid;
   };
-  const baseline = controls.baseline ?? solveBaseline(input, controls);
+  // The old layer solver ignores edge/fork constraints and can spend an entire
+  // worker budget on tiny cartons. Keep it as a comparator only where useful.
+  const skipLayer = input.mode === 'pallet' && (input.pallet.edgeMm > 0 ||
+    (input.pallet.forkEntry && input.pallet.forkEntry !== 'both') ||
+    input.products.reduce((n,p) => n+p.q,0) > 4000);
+  const baseline = controls.baseline ?? solveBaseline(input, skipLayer ? {shouldStop:()=>true} : controls);
   if (accepted(baseline)) yield { type: "candidate", result: baseline, strategy: "baseline", attempt: 0 };
   else yield { type: "progress", strategy: "baseline", attempt: 0, rejected: true };
-  if (input.mode !== "loose") return;
+  if (input.mode === "pallet") {
+    for (const event of palletSearch(input, settings)) {
+      if (accepted(event.result)) yield event;
+      else yield { type: "progress", strategy: event.strategy, attempt: event.attempt, rejected: true };
+    }
+    return;
+  }
   const plan = normalizeInput(input);
   for (let attempt = 0; attempt < (controls.maxAttempts ?? 40) && !stopped(); attempt++) {
     const strategy = strategyFor(attempt, plan.products, input);

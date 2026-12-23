@@ -1,8 +1,9 @@
 // Operational diagnostics are separate from geometric/result validation.
+import { palletBelow } from './validation.js?v=pallet-1';
+
 const EPS = 1e-6;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const intersects = (a, b, axis, end) => Math.min(a[end], b[end]) - Math.max(a[axis], b[axis]) > EPS;
-const containsXY = (outer, inner) => inner.x >= outer.x - EPS && inner.x2 <= outer.x2 + EPS && inner.y >= outer.y - EPS && inner.y2 <= outer.y2 + EPS;
 
 function normalize(item, index, kind, input) {
   const p = item.originMm ?? item, d = item.dimensionsMm ?? item.orientation ?? item;
@@ -30,21 +31,16 @@ function transportedUnits(cargo, pallets, input, fail) {
   if (input.mode !== 'pallet') return cargo.map(box => ({ ...box, placementIndices: [box.index], cartonCount: 1 }));
   const units = pallets.map(pallet => ({ ...pallet, placementIndices: [], cartonCount: 0, priorityGroup: 1 }));
   for (const box of cargo) {
-    const candidates = units.filter(pallet => containsXY(pallet, box) && box.z >= pallet.z + pallet.h - EPS);
-    if (candidates.length !== 1) { fail('PALLET_MEMBERSHIP', '无法确定货物属于哪个整托，装卸步骤无法确认。', box); continue; }
-    const unit = candidates[0];
+    const unit = palletBelow(box, units);
+    if (!unit || (box.palletId != null && box.palletId !== unit.id)) { fail('PALLET_MEMBERSHIP', '无法确定货物属于哪个整托，装卸步骤无法确认。', box); continue; }
+    if (unit.cartonCount && unit.priorityGroup !== box.priorityGroup) fail('PALLET_PRIORITY_GROUPS', '同一托盘混入不同装卸组，无法按组整托卸出。', unit);
+    unit.priorityGroup = box.priorityGroup;
     unit.placementIndices.push(box.index);
     unit.cartonCount++;
     unit.z2 = Math.max(unit.z2, box.z2);
     unit.weightKg += box.weightKg;
   }
-  for (const unit of units) {
-    unit.h = unit.z2 - unit.z;
-    const groups = [...new Set(unit.placementIndices.map(index => cargo.find(box => box.index === index)?.priorityGroup ?? 1))];
-    unit.priorityGroup = Math.min(...groups, Infinity);
-    if (!finite(unit.priorityGroup)) unit.priorityGroup = 1;
-    if (groups.length > 1) fail('PALLET_PRIORITY_GROUPS', '同一托盘混入不同装卸组，无法按组整托卸出。', unit);
-  }
+  for (const unit of units) unit.h = unit.z2 - unit.z;
   return units;
 }
 
@@ -87,9 +83,16 @@ function loadOrder(units, input, fail) {
 
 function floorLoads(boxes) {
   const totalLoads = new Map(boxes.map(box => [box, box.weightKg]));
+  const surfaces = new Map();
+  for (const box of boxes) {
+    const key = Math.round(box.z2 / EPS);
+    if (!surfaces.has(key)) surfaces.set(key, []);
+    surfaces.get(key).push(box);
+  }
   for (const box of [...boxes].sort((a, b) => b.z - a.z)) {
     if (Math.abs(box.z) <= EPS) continue;
-    const supports = boxes.filter(lower => lower !== box && Math.abs(lower.z2 - box.z) <= EPS)
+    const key = Math.round(box.z / EPS);
+    const supports = [key-1,key,key+1].flatMap(k => surfaces.get(k) ?? []).filter(lower => lower !== box && Math.abs(lower.z2 - box.z) <= EPS)
       .map(lower => ({ lower, area: contactArea(box, lower) })).filter(link => link.area > EPS);
     const totalArea = supports.reduce((sum, link) => sum + link.area, 0);
     for (const { lower, area } of supports) totalLoads.set(lower, totalLoads.get(lower) + totalLoads.get(box) * area / totalArea);
@@ -112,8 +115,10 @@ export function diagnoseOperations(input, result) {
   if (finite(input.pallet?.emptyWeightKg)) for (const pallet of pallets) {
     if (finite(pallet.emptyWeightG) && Math.abs(input.pallet.emptyWeightKg - pallet.emptyWeightG / 1000) > EPS) fail('PALLET_TARE_MISMATCH', '结果中的托盘自重与输入自重不一致，载荷按输入自重复算。', pallet);
   }
-  const doorChecked = finite(container.doorWidthMm) && container.doorWidthMm > 0 && finite(container.doorHeightMm) && container.doorHeightMm > 0;
-  if (!doorChecked) warnings.add('未提供实际柜门净宽和净高，柜门通过性未校验。');
+  const widthKnown = finite(container.doorWidthMm) && container.doorWidthMm > 0;
+  const heightKnown = finite(container.doorHeightMm) && container.doorHeightMm > 0;
+  const doorChecked = widthKnown && heightKnown;
+  if (!doorChecked) warnings.add('未完整提供实际柜门净宽和净高，缺失尺寸的柜门通过性未校验。');
   const floorChecked = finite(container.maxFloorLoadKgM2) && container.maxFloorLoadKgM2 > 0;
   if (!floorChecked) warnings.add('未提供地板承载限制，地板载荷未校验。');
   else warnings.add('地板载荷按底层货物或托盘外轮廓面积估算；托盘脚、轮子等实际接触点的局部载荷未校验。');
@@ -126,10 +131,10 @@ export function diagnoseOperations(input, result) {
   for (let containerIndex = 0; containerIndex < (container.quantity ?? 1); containerIndex++) {
     const cargoBoxes = cargo.filter(box => box.containerIndex === containerIndex), palletBoxes = pallets.filter(box => box.containerIndex === containerIndex);
     const boxes = [...cargoBoxes, ...palletBoxes], units = transportedUnits(cargoBoxes, palletBoxes, input, fail);
-    if (doorChecked) for (const unit of units) {
+    for (const unit of units) {
       if (unit.kind === 'pallet') {
-        if (unit.w > container.doorWidthMm + EPS || unit.h > container.doorHeightMm + EPS) fail('PALLET_DOOR', '整托按当前运输朝向无法通过柜门净宽或净高。', unit);
-      } else {
+        if ((widthKnown && unit.w > container.doorWidthMm + EPS) || (heightKnown && unit.z2 > container.doorHeightMm + EPS)) fail('PALLET_DOOR', '整托按当前运输朝向和装入高度无法通过柜门净宽或净高。', unit);
+      } else if (doorChecked) {
         const product = input.products[unit.productIndex];
         const canPass = allowedSizes(product).some(([, w, h]) => w <= container.doorWidthMm + EPS && h <= container.doorHeightMm + EPS);
         if (!canPass) fail('CARGO_DOOR', '单箱所有允许朝向均无法通过柜门。', unit);

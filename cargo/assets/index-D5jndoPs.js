@@ -16055,7 +16055,10 @@ const Ee = .001;
 function Co(i) {
     const t = i.unitDimensionsMm ?? i.dimensionsMm,
         e = i.originMm;
-    return `<strong>${i.sku}</strong><br>${i.batchCount>1?`批量渲染：${i.batchCount} 箱<br>装载顺序：第 ${i.loadSequenceStart}–${i.loadSequenceEnd} 箱<br>`:i.loadSequence?`装载顺序：第 ${i.loadSequence} 箱<br>`:""}单箱尺寸：${t.length} × ${t.width} × ${t.height} mm<br>坐标：(${e.x}, ${e.y}, ${e.z}) mm<br>朝向：${i.orientation}`
+    const sku = String(i.sku).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    const label = i.palletId ? `柜 ${i.containerIndex+1} · 第 ${i.loadSequence} 托${i.cartonNumber ? ' · 全单第 '+i.cartonNumber+' 箱' : ''}<br>` :
+        i.batchCount>1 ? `批量渲染：${i.batchCount} 箱<br>装载顺序：第 ${i.loadSequenceStart}–${i.loadSequenceEnd} 箱<br>` : i.loadSequence ? `装载顺序：第 ${i.loadSequence} 箱<br>` : '';
+    return `<strong>${sku}</strong><br>${label}${i.kind==='pallet'?'托板':'规划尺寸'}：${t.length} × ${t.width} × ${t.height} mm<br>坐标：(${e.x}, ${e.y}, ${e.z}) mm<br>朝向：${i.orientation}`
 }
 
 function compactSceneItemsForRendering(i) {
@@ -16063,7 +16066,7 @@ function compactSceneItemsForRendering(i) {
     for (const e of i) {
         const n = e.dimensionsMm,
             s = e.originMm,
-            r = [e.containerIndex, e.kind, e.sku, e.color, e.orientation, n.length, n.width, n.height, s.y, s.z].join("|");
+            r = e.palletId ? e.id : [e.containerIndex, e.kind, e.sku, e.color, e.orientation, n.length, n.width, n.height, s.y, s.z].join("|");
         t.has(r) || t.set(r, []), t.get(r).push(e)
     }
     const e = [];
@@ -16205,7 +16208,7 @@ class Mm {
         const directionGuides = buildContainerDirectionGuides(this.container, this.containerCount);
         for (let a = 0; a < this.containerCount; a += 1) this.addContainer(a), this.addDirectionGuide(directionGuides[a]);
         for (const a of r) this.addItem(a);
-        return this.addGround(), this.setView("3d"), {
+        return this.addGround(), this.setView(this.currentView ?? "3d"), {
             rendered: e.length,
             total: e.length,
             limited: !1,
@@ -16214,6 +16217,7 @@ class Mm {
         }
     }
     setView(t) {
+        this.currentView = t;
         const e = this.container.l * Ee,
             n = this.container.w * Ee,
             s = this.container.h * Ee,
@@ -16394,6 +16398,8 @@ class Mm {
             return
         }
         this.setEmissive(this.selected, 6245655), this.selection.innerHTML = `<span>已选中</span>${Co(this.selected.userData.sceneItem)}`, this.selection.classList.remove("hidden")
+        const id = this.selected.userData.sceneItem.palletId;
+        if (id) this.host.dispatchEvent(new CustomEvent('palletpick', { detail: id }));
     };
     setEmissive(t, e) {
         const n = t?.material;
@@ -16424,6 +16430,12 @@ if (!hl) throw new Error("缺少 #scene 三维视图容器");
 const Zr = new Mm(hl);
 window.cargoViewer = {
     render: i => Zr.setData(i),
+    highlightPallet(id) {
+        for (const mesh of Zr.interactive) {
+            const item = mesh.userData.sceneItem;
+            if (item.palletId) mesh.material.color.set(!id || item.palletId===id ? item.color : '#bed0df');
+        }
+    },
     setView: i => Zr.setView(i)
 };
 document.querySelectorAll("[data-view]").forEach(i => {

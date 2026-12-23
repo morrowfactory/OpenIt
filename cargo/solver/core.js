@@ -1129,6 +1129,7 @@ function Ol(i, t, e) {
         height: r
     }, {
         id: `cargo-${i.containerIndex}-${e}`,
+        ...(i.palletId ? { palletId: i.palletId, cartonNumber: e + 1 } : {}),
         kind: "cargo",
         sku: i.sku,
         productIndex: i.productIndex,
@@ -1148,7 +1149,7 @@ function zl(i) {
         lengthMm: t.l,
         widthMm: t.w,
         heightMm: t.h,
-        weightG: Math.round(t.kg * 1e3),
+        weightG: t.kg * 1e3,
         quantity: t.q,
         allowHorizontalRotation: t.rotate,
         allowSideLoading: t.side,
@@ -1156,7 +1157,7 @@ function zl(i) {
         mustStayUpright: !t.side,
         stackable: t.stackable !== !1,
         maxStackLayers: Number.isFinite(t.maxLayers) ? Math.max(1, Math.floor(t.maxLayers)) : void 0,
-        maxTopLoadG: Number.isFinite(t.maxTopKg) ? Math.max(0, Math.round(t.maxTopKg * 1e3)) : void 0,
+        maxTopLoadG: Number.isFinite(t.maxTopKg) ? Math.max(0, t.maxTopKg * 1e3) : void 0,
         priorityGroup: Number.isInteger(t.group) ? Math.max(1, t.group) : 1,
         palletPolicy: i.mode === "pallet" ? "required" : "auto",
         priority: e
@@ -1176,7 +1177,7 @@ function Hl(i) {
         maxFloorLoadKgM2: i.maxFloorLoadKgM2,
         maxLongitudinalOffsetMm: i.maxLongitudinalOffsetMm,
         maxLateralOffsetMm: i.maxLateralOffsetMm,
-        maxPayloadG: Math.round(i.kg * 1e3),
+        maxPayloadG: i.kg * 1e3,
         quantity: i.quantity
     }
 }
@@ -1197,7 +1198,7 @@ function kl(i) {
         maxLoadedHeightMm: Math.max(1, i.maxH ?? i.h),
         overhangMm: 0,
         allowHorizontalRotation: !0,
-        allowDoubleStack: !1,
+        allowDoubleStack: i.allowStack === true,
         minimumGapMm: Math.max(0, i.gap ?? 50)
     }
 }
@@ -1230,10 +1231,17 @@ function va(i, t, e, n) {
     const palletPlacements = i.palletPlacements ?? [];
     const supports = i.placements.map(item => ({...item, box: Nn(item.x, item.y, item.z, item.orientation.lengthMm, item.orientation.widthMm, item.orientation.heightMm)}));
     let measuredMinimumSupportRatio = 1;
+    const surfaces = new Map();
+    for (const base of supports) {
+        const key = base.palletId ?? base.containerIndex;
+        if (!surfaces.has(key)) surfaces.set(key, []);
+        surfaces.get(key).push(base);
+    }
+    for (const p of palletPlacements) {
+        surfaces.get(p.id)?.push({ box: Nn(p.x,p.y,p.z,p.lengthMm,p.widthMm,p.heightMm) });
+    }
     for (const item of supports) {
-        const pallet = palletPlacements.find(base => base.id === item.palletId);
-        const bases = supports.filter(base => base.containerIndex === item.containerIndex && base.palletId === item.palletId);
-        if (pallet) bases.push({box: Nn(pallet.x, pallet.y, pallet.z, pallet.lengthMm, pallet.widthMm, pallet.heightMm)});
+        const bases = surfaces.get(item.palletId ?? item.containerIndex);
         measuredMinimumSupportRatio = Math.min(measuredMinimumSupportRatio, supportRatio(item.box, bases));
     }
     return {

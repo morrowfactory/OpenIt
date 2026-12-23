@@ -231,6 +231,36 @@ describe("cargo snapshot normalization", () => {
     expect(normalized.products[0].maxTopKg).toBeNull();
   });
 
+  it("preserves each pallet goal, raw settings and conservative overrides separately", () => {
+    const input = validSnapshot();
+    input.mode = "pallet";
+    Object.assign(input.pallet, {
+      edgeMm: 2,
+      toleranceMm: 3,
+      forkEntry: "short",
+      allowStack: true,
+      maxTopKg: 145.5,
+      conservative: true,
+    });
+    for (const goal of [
+      "complete-order",
+      "proportional",
+      "max-count",
+      "group-sku",
+      "min-mixed",
+      "volume", // Legacy snapshots kept the disabled goal selector.
+      "weight-balance",
+    ]) {
+      input.optimizationGoal = goal;
+      const normalized = normalizeCargoSnapshot(input);
+      expect(normalized).toEqual(input);
+      expect(normalizeCargoSnapshot(normalized)).toEqual(input);
+    }
+    expect(() =>
+      normalizeCargoSnapshot({ ...validSnapshot(), optimizationGoal: "max-count" })
+    ).toThrow("optimizationGoal");
+  });
+
   it("rejects invalid new dimensions, loads, fingerprints, budgets, and search statuses", () => {
     const invalidCases: [string, unknown][] = [
       ["containerSafety", null],
@@ -245,6 +275,12 @@ describe("cargo snapshot normalization", () => {
       ["pallet.heightMm", null],
       ["pallet.emptyWeightKg", -1],
       ["pallet.maxLoadKg", 0],
+      ["pallet.edgeMm", -1],
+      ["pallet.toleranceMm", 0.2],
+      ["pallet.forkEntry", "other"],
+      ["pallet.allowStack", "false"],
+      ["pallet.conservative", 1],
+      ["pallet.maxTopKg", -1],
       ["result.layoutFingerprint", "abc"],
       ["result.layoutFingerprint", "z".repeat(64)],
       ["result.search", null],
