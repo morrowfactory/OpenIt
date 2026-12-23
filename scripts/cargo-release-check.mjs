@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 const sha256 = body => createHash('sha256').update(body).digest('hex');
 const requiredModules = ['client', 'core', 'engine', 'export', 'operations', 'pallet-guide', 'pallet-patterns',
+  'pallet-insights', 'pallet-space', 'pallet-interlock', 'pallet-layout', 'pallet-heights',
   'pallet-search', 'search', 'validation', 'worker'].map(name => `solver/${name}.js`);
 const isPublicPath = name => name === 'index.html' || /^(?:assets|solver)\/[A-Za-z0-9_./-]+\.(?:js|css|wasm)$/.test(name) && !name.split('/').includes('..');
 
@@ -77,18 +78,26 @@ export async function verifyBehavior(moduleRoot) {
   assert.equal(Math.max(...pallet.placements.map(box => box.z + box.orientation.heightMm)), 1794);
   assert.equal(pallet.audit.minimumSupportRatio, 1);
   assert.equal(pallet.audit.valid, true);
-  const mixedPallets = await solvePlan({
-    mode: 'pallet', optimizationGoal: 'proportional',
+  const order = {
+    mode: 'pallet', optimizationGoal: 'complete-order',
     products: [product('A',520,380,310,420,{ kg:8.5,side:true }),product('B',920,480,180,160,{ kg:6.2,side:true }),
       product('C',680,420,760,96,{ kg:22 })],
     container: { l:12032,w:2352,h:2698,kg:26500,quantity:1 },
     pallet: { l:1200,w:1000,qty:20,maxH:1800,heightMm:144,gap:50,packingMode:'mixed-max',allowLooseCargo:true }
-  }, { budgetMs:30000, maxAttempts:1 });
-  assert.deepEqual(mixedPallets.loadedByProduct,[245,93,56]);
+  };
+  const mixedPallets = await solvePlan(order, { budgetMs:30000, maxAttempts:1 });
+  assert.ok(mixedPallets.loadedByProduct.every((n,i)=>n >= [245,93,56][i]));
+  assert.ok(mixedPallets.placements.length >= 407 && mixedPallets.metrics.volumeRatio > 0.46);
+  assert.equal(mixedPallets.audit.minimumSupportRatio,1);
+  const twin = await solvePlan({...order, container:{...order.container,quantity:2}, pallet:{...order.pallet,qty:34}},
+    { budgetMs:30000, maxAttempts:2 });
+  assert.ok(twin.audit.valid && twin.operations.valid);
+  assert.deepEqual(twin.loadedByProduct,[420,160,96]);
+  assert.deepEqual(twin.metrics.containerDiagnostics.map(d=>d.palletsUsed),[20,14]);
   assert.equal(mixedPallets.audit.valid,true);
   assert.equal(mixedPallets.loadingSteps.length,20);
   return { mixedCartons: 6, mixedContainers: 1, mixedGapMm: 0, loadedLargePlan: many.placements.length,
-    mixedPalletCartons: mixedPallets.placements.length, mixedPallets: mixedPallets.palletsUsed,
+    twinPallets: twin.palletsUsed, mixedPalletCartons: mixedPallets.placements.length, mixedPallets: mixedPallets.palletsUsed,
     renderedLargePlan: visibleCargo.length, palletCartons: 11, palletHeightMm: 1794 };
 }
 

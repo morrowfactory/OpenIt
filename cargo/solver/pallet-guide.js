@@ -29,7 +29,8 @@ function packingPattern(step, deck, result, input) {
     layers.get(box.z).push(column);
   }
   const weight = sum([...counts], ([i, n]) => input.products[i].kg * n);
-  return { columns, counts, layers, weight, l: step.lengthMm, w: step.widthMm, height: step.heightMm };
+  return { columns, counts, layers, weight, l: step.lengthMm, w: step.widthMm,
+    height: step.heightMm, typeIndex: deck.palletTypeIndex ?? 0 };
 }
 
 export function buildPalletGuide(input, result) {
@@ -40,7 +41,7 @@ export function buildPalletGuide(input, result) {
     const ci = step.containerIndex;
     if (!cabinets.has(ci)) cabinets.set(ci, []);
     const deck = decks.get(step.palletId), pattern = packingPattern(step, deck, result, input);
-    const key = JSON.stringify([pattern.l, pattern.w, deck.heightMm, pattern.columns]);
+    const key = JSON.stringify([pattern.typeIndex, pattern.l, pattern.w, deck.heightMm, pattern.columns]);
     if (!patterns.has(key)) patterns.set(key, { ...pattern, id: number(patterns.size + 1), uses: 0 });
     const shared = patterns.get(key);
     shared.uses++;
@@ -49,6 +50,18 @@ export function buildPalletGuide(input, result) {
     byId.set(step.palletId, entry);
   }
   if (cabinets.size) return { input, result, cabinets, byId, patterns: [...patterns.values()] };
+}
+
+const typeName = i => i ? '附托 ' + i : '主托';
+
+function deckSummary(guide) {
+  const p = guide.input.pallet;
+  if (!p.alternatives?.length) return '';
+  const types = [p, ...p.alternatives], used = types.map(() => 0);
+  for (const pattern of guide.patterns) used[pattern.typeIndex] += pattern.uses;
+  return '<div class="pg-row pg-note"><b>全单已用 / 可用</b>' + types.map((t, i) =>
+    `<span>${typeName(i)} · ${mm(t.l)} × ${mm(t.w)} mm · ${used[i]} / ${Number(t.qty)} 托</span>`
+  ).join('') + '</div>';
 }
 
 const css = `
@@ -126,15 +139,16 @@ function dimensions(guide, p) {
   const { maxH, h, emptyWeightKg } = guide.input.pallet;
   const gross = Number.isFinite(emptyWeightKg) ? `含托 ${mm(p.weight + emptyWeightKg)} kg` : '自重未填';
   const limit = maxH ?? h;
+  const type = guide.input.pallet.alternatives?.length ? typeName(p.typeIndex) : '托面';
   return `货重 ${mm(p.weight)} kg · ${gross}<br>含托高 ${mm(p.height)} mm${Number.isFinite(limit) ? ' · 距限高 ' + mm(limit - p.height) + ' mm' : ''}
-    <br>托面 ${p.l} × ${p.w} mm · ${p.l === p.w ? '方托' : p.w < p.l ? '短边朝门' : '长边朝门'}`;
+    <br>${type} ${p.l} × ${p.w} mm · ${p.l === p.w ? '方托' : p.w < p.l ? '短边朝门' : '长边朝门'}`;
 }
 
 function columnTable(guide, pattern) {
   const direction = { LWH: '正放', WLH: '正放转向', LHW: '宽作高', HLW: '宽作高转向', WHL: '长作高', HWL: '长作高转向' };
   const rows = pattern.columns.map(c => `<tr><td>${c.id}</td><td>${c.product + 1} · ${escape(guide.input.products[c.product].sku)} × ${c.n}</td>
     <td>${c.x}, ${c.y}, ${c.z}</td><td>${c.l} × ${c.w} × ${c.h} · ${escape(direction[c.code] ?? c.code)}</td></tr>`);
-  return `<div class="pg-note">左侧靠柜头，右侧靠柜门。托面左上角为原点，X 向右、Y 向下、Z 由托面向上。每列从给定起点自下向上叠放。单位 mm。</div>
+  return `<div class="pg-note">左侧靠柜头，右侧靠柜门。托面左上角为原点，X 向右、Y 向下、Z 由托面向上。按箱底高度从低到高放置，跨列箱须等下方各列支撑到位。单位 mm。</div>
     <table><thead><tr><th>列</th><th>产品 × 箱数</th><th>起点 X, Y, Z</th><th>规划长 × 宽 × 高 · 朝向</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
 
@@ -173,7 +187,7 @@ export function palletPrintHtml(guide) {
   const products = input.products.map((product, i) => `<tr><td>${i + 1}</td><td>${escape(product.sku)} · ${escape(product.name)}</td>
     <td>${mm(product.l)} × ${mm(product.w)} × ${mm(product.h)}</td><td>${mm(product.kg)}</td><td>${loaded[i]} / ${Number(product.q)}</td></tr>`);
   const lists = [...cabinets.values()].map(list => {
-    const rows = list.map(s => `<tr><td>${number(s.sequence)}</td><td>${order(list, s)}</td><td>${s.pattern.id} · 组 ${s.priorityGroup}</td>
+    const rows = list.map(s => `<tr><td>${number(s.sequence)}</td><td>${order(list, s)}</td><td>${s.pattern.id} · 组 ${s.priorityGroup}${p.alternatives?.length ? ' · ' + typeName(s.pattern.typeIndex) : ''}</td>
       <td>${s.cartonCount} 箱 · ${mm(s.pattern.weight)} kg</td><td>${mm(s.x)}, ${mm(s.y)}, ${mm(s.z)}</td></tr>`);
     return `<section class="pg-page"><h2>${cabinetSummary(list)}</h2>${floorMap(guide, list)}
       <p>托号按本柜装入顺序编号，卸货逆序。柜内坐标从俯视图左上角柜底起算，X 向柜门、Y 向下、Z 向上。</p>
@@ -181,6 +195,7 @@ export function palletPrintHtml(guide) {
   });
   return `<h2>托盘装柜作业指导书 · ${escape(input.container.code)}</h2>
     <p>${cabinets.size} 柜 · ${result.loadingSteps.length} 托 · 已装 ${result.placements.length} 箱 · ${patterns.length} 种码法</p>
+    ${deckSummary(guide)}
     <p>托间净距 ≥ ${mm(p.gap ?? 50)} mm · 每边预留 ${Math.max(p.conservative ? 10 : 0, p.edgeMm ?? 0)} mm · 规划长宽高各加 ${mm(p.toleranceMm ?? 0)} mm</p>
     <div class="pg-note">求解器 ${escape(result.solverVersion)} · 布局指纹 ${escape(result.layoutFingerprint)}</div>
     <table><thead><tr><th>行号</th><th>产品</th><th>原尺寸 (mm)</th><th>单重 (kg)</th><th>已装 / 订单</th></tr></thead><tbody>${products.join('')}</tbody></table>
@@ -211,7 +226,7 @@ export function renderPalletGuide(host, input, result, onSelect) {
   const { cabinets } = guide;
   host.innerHTML = `<style>${css}</style><section class="card pg">
     <div class="cardhead pg-row pg-between"><h2>逐托作业指导</h2><button type="button" class="ghost">全单打印 / 另存 PDF</button></div>
-    <div class="pg-wrap"><div class="pg-row">
+    <div class="pg-wrap">${deckSummary(guide)}<div class="pg-row">
       <select aria-label="作业货柜">${[...cabinets].map(([ci, list]) => `<option value="${ci}">${cabinetSummary(list)}</option>`).join('')}</select>
       <select aria-label="查看托号"></select></div><div class="pg-map"></div><div class="pg-detail" aria-live="polite"></div>
       ${result.unloaded.length ? `<details><summary>未装原因</summary>${remainder(guide)}</details>` : ''}

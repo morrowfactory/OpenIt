@@ -1,4 +1,4 @@
-import { budgetFor } from "./client.js?v=pallet-1";
+import { budgetFor } from "./client.js?v=pallet-2";
 
 export function createWorkerHandler(solvePlan, postMessage) {
   let active;
@@ -38,7 +38,7 @@ export function createWorkerHandler(solvePlan, postMessage) {
 
 if (typeof WorkerGlobalScope !== "undefined" && globalThis instanceof WorkerGlobalScope) {
   const handleMessage = createWorkerHandler(
-    async (input, controls) => (await import("./engine.js?v=pallet-1")).solvePlan(input, controls),
+    async (input, controls) => (await import("./engine.js?v=pallet-2")).solvePlan(input, controls),
     message => globalThis.postMessage(message),
   );
   globalThis.addEventListener("message", event => { void handleMessage(event.data); });

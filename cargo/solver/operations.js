@@ -1,5 +1,5 @@
 // Operational diagnostics are separate from geometric/result validation.
-import { palletBelow } from './validation.js?v=pallet-1';
+import { palletBelow } from './validation.js?v=pallet-2';
 
 const EPS = 1e-6;
 const finite = value => typeof value === 'number' && Number.isFinite(value);

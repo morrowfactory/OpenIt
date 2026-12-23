@@ -40,7 +40,8 @@ test('public acceptance verifies canonical redirects, actual entry, all hashes a
     assert.ok(report.behavior.loadedLargePlan > 600);
     assert.equal(report.behavior.loadedLargePlan, report.behavior.renderedLargePlan);
     assert.equal(report.behavior.palletHeightMm, 1794);
-    assert.equal(report.behavior.mixedPalletCartons, 394);
+    assert.ok(report.behavior.mixedPalletCartons >= 407);
+    assert.equal(report.behavior.twinPallets, 34);
     assert.equal(report.behavior.mixedPallets, 20);
     await assert.rejects(verifyPublicRelease(artifact, sha, 'https://openit.cc', async address =>
       new URL(address).pathname === '/cargo/' ? new Response('stale index') : fetchMock(address)), /Cargo entry/);

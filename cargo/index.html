@@ -6,6 +6,14 @@
 <title>Open Cargo Planner 装柜规划原型</title>
 <style>
 :root{--bg:#f5f7f9;--panel:#fff;--line:#e2e7eb;--text:#17212b;--muted:#687480;--blue:#1768e5;--blue2:#eaf2ff;--green:#16835f;--green2:#e7f5ef;--amber:#a36312;--red:#c23d3d;--radius:14px;font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text)}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-size:14px}.app{min-height:100vh}.topbar{height:64px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 28px;gap:28px;position:sticky;top:0;z-index:10}.brand{font-size:18px;font-weight:700;display:flex;align-items:center;gap:10px}.mark{width:28px;height:28px;border-radius:7px;background:var(--blue);display:grid;place-items:center;color:#fff;font-weight:700}.nav{display:flex;gap:6px}.nav span{padding:8px 12px;border-radius:8px;color:var(--muted)}.nav .active{background:var(--blue2);color:var(--blue)}.save{margin-left:auto;color:var(--muted);font-size:13px}.main{max-width:1500px;margin:auto;padding:24px 28px}.pagehead{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px}.pagehead h1{margin:0 0 7px;font-size:24px}.pagehead p{margin:0;color:var(--muted)}.mode{background:#e9edf1;padding:4px;border-radius:10px;display:flex}.mode button{border:0;background:transparent;border-radius:7px;padding:9px 17px;color:var(--muted);cursor:pointer}.mode button.active{background:#fff;color:var(--text);box-shadow:0 1px 4px #17212b18}.workspace{display:grid;grid-template-columns:minmax(560px,1.02fr) minmax(460px,.98fr);gap:18px}.stack{display:flex;flex-direction:column;gap:18px}.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}.cardhead{padding:17px 19px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}.cardhead h2{font-size:15px;margin:0}.sub{font-size:12px;color:var(--muted);margin-top:4px}.ghost,.primary{border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit}.ghost{background:#fff;border:1px solid var(--line);color:var(--text)}.primary{background:var(--blue);border:1px solid var(--blue);color:#fff;font-weight:600}.tablewrap{overflow:auto}.products{width:100%;border-collapse:collapse;min-width:740px}.products th{text-align:left;color:var(--muted);font-size:12px;font-weight:500;padding:11px 10px;background:#fafbfc;border-bottom:1px solid var(--line)}.products td{padding:10px;border-bottom:1px solid #edf0f2}.products tr:last-child td{border:0}.sku{display:flex;align-items:center;gap:9px}.swatch{width:10px;height:34px;border-radius:3px}.name{font-weight:600}.code{font-size:11px;color:var(--muted);margin-top:2px}.products input{width:64px;border:1px solid var(--line);border-radius:6px;padding:7px 6px}.products .qty{width:54px}.remove{border:0;background:transparent;color:#9aa3ab;font-size:18px;cursor:pointer}.settings{padding:17px 19px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}.field select,.field input{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;background:#fff;color:var(--text)}.full{grid-column:1/-1}.dims{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.notice{grid-column:1/-1;background:#f8fafb;border-radius:9px;padding:10px 12px;color:var(--muted);font-size:12px}.actions{padding:15px 19px;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px}.actions .primary{padding:11px 22px}.actions small{color:var(--muted)}.metrics{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}.metric{padding:15px;border-right:1px solid var(--line)}.metric:last-child{border:0}.metric span{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.metric strong{font-size:20px}.metric em{font-style:normal;font-size:12px;color:var(--green);margin-left:3px}.viewer{height:390px;position:relative;background:#f9fbfd;overflow:hidden;perspective:900px;touch-action:none}.viewer:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#dfe5ea 1px,transparent 1px),linear-gradient(90deg,#dfe5ea 1px,transparent 1px);background-size:28px 28px;opacity:.55}.toolbar{position:absolute;top:13px;left:13px;right:13px;display:flex;justify-content:space-between;z-index:3}.pills{background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px;display:flex}.pills button{border:0;background:transparent;padding:6px 10px;border-radius:6px;color:var(--muted);cursor:pointer}.pills button.active{background:var(--blue2);color:var(--blue)}.viewinfo{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:var(--muted);font-size:12px}.scene{position:absolute;width:440px;height:250px;left:50%;top:54%;transform:translate(-50%,-50%) rotateX(60deg) rotateZ(-34deg);transform-style:preserve-3d;transition:transform .35s}.floor{position:absolute;left:35px;top:35px;width:370px;height:180px;border:3px solid #657586;background:#dae4ed66;transform:translateZ(0)}.wall-a,.wall-b{position:absolute;border:2px solid #7b8996;background:#dce6ee2b;transform-origin:bottom}.wall-a{left:35px;top:-85px;width:370px;height:120px;transform:rotateX(-90deg)}.wall-b{left:-85px;top:35px;width:120px;height:180px;transform:rotateY(90deg)}.box3d{position:absolute;width:var(--w);height:var(--h);left:var(--x);top:var(--y);background:var(--c);border:1px solid #ffffffaa;transform:translateZ(var(--z));box-shadow:inset 0 0 0 1px #17212b19;transition:.4s}.legend{padding:13px 17px;display:flex;gap:18px;flex-wrap:wrap;border-top:1px solid var(--line)}.legend span{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}.dot{width:9px;height:9px;border-radius:2px}.resultlist{padding:8px 17px 14px}.resultrow{display:grid;grid-template-columns:1fr 78px 78px 86px;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid #edf0f2}.resultrow.head{color:var(--muted);font-size:11px;padding:8px 0}.resultrow:last-child{border:0}.badge{display:inline-block;background:var(--green2);color:var(--green);padding:4px 7px;border-radius:20px;font-size:11px}.warning{margin:0 17px 16px;background:#fff7e8;color:var(--amber);padding:11px 12px;border-radius:8px;font-size:12px}.empty{height:100%;display:grid;place-items:center;position:relative;z-index:2;color:var(--muted);text-align:center}.empty strong{display:block;color:var(--text);font-size:16px;margin-bottom:5px}.hidden{display:none!important}.loading{display:inline-block;width:14px;height:14px;border:2px solid #ffffff66;border-top-color:#fff;border-radius:50%;animation:spin .75s linear infinite;margin-right:7px;vertical-align:-2px}@keyframes spin{to{transform:rotate(360deg)}}@media(max-width:1050px){.workspace{grid-template-columns:1fr}.viewer{height:440px}}@media(max-width:700px){.topbar{padding:0 15px}.nav{display:none}.main{padding:18px 12px}.pagehead{display:block}.mode{margin-top:14px;width:max-content}.metrics{grid-template-columns:repeat(2,1fr)}.metric:nth-child(2){border-right:0}.settings{grid-template-columns:1fr}.full{grid-column:auto}.dims{grid-template-columns:repeat(2,1fr)}.viewer{height:330px}.scene{transform:translate(-50%,-50%) scale(.72) rotateX(60deg) rotateZ(-34deg)}}.simtag{display:inline-flex;align-items:center;background:#fff3d8;color:#8a570d;border:1px solid #efd49d;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:700}.render-status{position:absolute;left:13px;bottom:12px;z-index:5;background:#17212be8;color:#fff;border-radius:7px;padding:7px 10px;font-size:12px}.dimension-note{position:absolute;right:13px;bottom:12px;z-index:5;background:#fff;border:1px solid var(--line);border-radius:7px;padding:6px 9px;color:var(--muted);font-size:11px}.scene{width:560px;height:280px}.container3d{position:absolute;transform-style:preserve-3d}.container-floor,.container-wall-long,.container-wall-end{position:absolute;left:0;top:0;border:2px solid #657586;background:#dae4ed42;transform-origin:0 0}.container-floor{transform:translateZ(0)}.container-wall-long{transform:rotateX(90deg);background:#dce6ee20}.container-wall-end{transform:rotateY(-90deg);background:#dce6ee20}.box3d,.pallet3d{position:absolute;left:var(--x);top:var(--y);width:var(--l);height:var(--w);background:var(--c);border:1px solid #ffffffaa;transform:translateZ(var(--z));transform-style:preserve-3d;box-shadow:inset 0 0 0 1px #17212b20}.box3d:before,.pallet3d:before{content:"";position:absolute;left:0;bottom:0;width:100%;height:var(--d);background:color-mix(in srgb,var(--c) 72%,#000);transform-origin:bottom;transform:rotateX(90deg)}.box3d:after,.pallet3d:after{content:"";position:absolute;right:0;top:0;width:var(--d);height:100%;background:color-mix(in srgb,var(--c) 58%,#000);transform-origin:right;transform:rotateY(-90deg)}.pallet3d{--c:#9a724b;border-color:#6d4d30}.pallet3d:before{background:#745033}.pallet3d:after{background:#5b3c26}.legend .count-note{font-weight:700;color:var(--text)}@media(max-width:700px){.toolbar{align-items:flex-start}.viewinfo{display:none}.render-status{max-width:62%;font-size:11px}.dimension-note{max-width:34%;text-align:right}.scene{width:560px;height:280px}}
+#palletComparisons[hidden],#palletSpace[hidden],#palletComparisons button[hidden]{display:none}
+.trial-rows>div{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.65}
+.trial-rows>div:first-child{background:#f3f7ff}
+.trial-rows details{min-width:0;overflow-wrap:anywhere;color:var(--muted)}
+.trial-rows summary{cursor:pointer;font-size:13px;color:var(--text,#172033);font-weight:600}
+.trial-rows small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+#palletComparisons button{flex:none;padding:6px 9px;font-size:12px}
+.trial-note{padding:12px 16px;color:var(--muted);font-size:12px;line-height:1.6}
 </style>
 <style>
 .topbar{height:56px;padding:0 24px;gap:20px}.brand{font-size:17px}.mark{width:26px;height:26px}.nav span{padding:7px 10px}.save{font-size:12px}.main{max-width:1480px;padding:16px 24px}.pagehead{align-items:center;margin-bottom:12px}.pagehead h1{margin:0 0 4px;font-size:21px}.pagehead p{font-size:13px}.mode button{padding:8px 15px}.workspace{grid-template-columns:minmax(0,1fr);gap:14px}.workspace,.stack,.card{min-width:0}.stack{gap:14px}.cardhead{padding:13px 18px}.cardhead h2{font-size:14px}.sub{margin-top:3px}.ghost,.primary{padding:7px 11px}.products{min-width:0;table-layout:fixed}.products th{padding:8px 6px}.products td{padding:7px 6px}.products th:nth-child(1),.products td:nth-child(1){width:74px}.products th:nth-child(2),.products td:nth-child(2),.products th:nth-child(3),.products td:nth-child(3),.products th:nth-child(4),.products td:nth-child(4),.products th:nth-child(5),.products td:nth-child(5),.products th:nth-child(6),.products td:nth-child(6){width:16%}.products th:nth-child(7),.products td:nth-child(7),.products th:nth-child(8),.products td:nth-child(8){width:54px;text-align:center}.products th:nth-child(9),.products td:nth-child(9){width:24px}.sku{gap:7px}.swatch{width:8px;height:28px}.name{line-height:1.2}.code{font-size:10px}.products input{width:100%;height:31px;padding:5px 7px}.products input[type=checkbox]{width:16px;height:16px;padding:0}.remove{font-size:16px}.settings{padding:13px 18px;gap:10px 12px}.field label{margin-bottom:5px}.field select,.field input{height:36px;padding:7px 10px}.notice{padding:8px 10px}.actions{padding:12px 18px}.actions .primary{padding:10px 20px}.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.metric{padding:10px 14px}.metric strong{font-size:18px}.viewer{height:clamp(460px,calc(100vh - 360px),680px);min-height:0;position:relative}.viewer .toolbar{position:relative;z-index:5}.scene{position:absolute;inset:44px 0 0;transform:none!important;transform-style:flat;width:auto;height:auto}.cargo-canvas{display:block;width:100%;height:100%;cursor:grab}.cargo-canvas:active{cursor:grabbing}.cargo-tooltip,.cargo-selection{position:absolute;z-index:6;padding:9px 11px;border-radius:8px;background:#17212beF;color:#fff;line-height:1.55;font-size:12px;pointer-events:none;box-shadow:0 5px 18px #17212b35}.cargo-tooltip strong,.cargo-selection strong{font-size:13px}.cargo-selection{left:12px;bottom:36px;max-width:310px;background:#fff;color:var(--text);border:1px solid var(--line);pointer-events:auto}.cargo-selection>span{display:block;margin:-9px -11px 7px;padding:6px 10px;background:var(--blue2);color:var(--blue);font-weight:700;border-radius:8px 8px 0 0}.render-status{z-index:7}.dimension-note{z-index:7}.scene #containers{display:none}.resultlist{padding:4px 16px 10px}.resultrow{padding:8px 0}.resultlist>div:not(.resultrow){padding:12px 0!important}.warning{margin:0 16px 12px;padding:9px 10px}@media(min-width:1180px){.workspace{grid-template-columns:minmax(560px,.84fr) minmax(680px,1.16fr);align-items:start}.workspace>.stack:nth-child(2){position:sticky;top:70px}.workspace>.stack:nth-child(2) .cardhead{padding-top:12px;padding-bottom:12px}.settings{grid-template-columns:repeat(2,minmax(0,1fr))}.full{grid-column:1/-1}.dims{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:701px) and (max-width:1179px){.settings{grid-template-columns:repeat(4,minmax(0,1fr))}.full{grid-column:1/-1}.dims{grid-template-columns:repeat(4,minmax(0,1fr))}.viewer{height:clamp(480px,58vh,660px)}}@media(max-width:700px){.topbar{height:56px;padding:0 14px;gap:12px}.nav{display:none}.main{padding:12px}.pagehead{display:flex;align-items:flex-start;gap:10px}.pagehead p{display:none}.mode{margin-top:0}.mode button{padding:8px 11px}.products{min-width:650px;table-layout:auto}.products th,.products td{padding:8px 10px}.products input[type=checkbox]{width:16px;height:16px}.settings{grid-template-columns:1fr}.full{grid-column:auto}.dims{grid-template-columns:repeat(2,minmax(0,1fr))}.viewer{height:clamp(430px,68vh,620px);min-height:430px}.cardhead{flex-wrap:wrap;gap:8px}.save{display:none}.cargo-selection{right:12px;max-width:none}}
@@ -46,6 +54,7 @@
 .main{width:100%;max-width:none;margin:0;padding-inline:clamp(12px,1.25vw,24px)}
 #palletFields{container-type:inline-size}
 #palletFields .dims{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+#palletFields .dims>.full{grid-column:1/-1}
 @container(min-width:580px){#palletFields .dims{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @container(max-width:310px){#palletFields .dims{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:701px){
@@ -58,6 +67,12 @@
 #palletHint{line-height:1.55;margin-top:6px}
 #palletHint.active{color:var(--blue)}
 #palletFields select:disabled{background:var(--bg);color:var(--muted)}
+.pallet-stock{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pallet-stock .ghost{font-size:12px;padding:6px 10px;color:var(--blue)}
+.pallet-stock .sub{margin:0;flex:1 1 210px}
+.pallet-alt{background:var(--bg);padding:9px;border-radius:8px;margin-top:8px}
+.pallet-alt-head{display:flex;align-items:baseline;justify-content:space-between}
+.pallet-alt .remove{font-size:12px;color:var(--red);padding:0}
 .actions{flex-wrap:wrap;gap:8px 12px}.actions button{white-space:nowrap}
 #solveProgress{overflow-wrap:anywhere}
 @media(min-width:1180px){.workspace:not(.is-resizable){grid-template-columns:1fr}.cargo-load-details .resultlist{padding-inline:18px}}
@@ -78,10 +93,17 @@
 <div class="field"><label for="priorityGroupMode">优先组分隔策略</label><select id="priorityGroupMode"><option value="virtual-wall" selected>虚拟墙 · 严格前后分区</option><option value="no-cross-stacking">禁止跨组叠放</option><option value="allow-stacking">允许后组叠在前组上方</option></select></div>
 <div id="palletFields" class="full hidden">
   <div class="dims">
-    <div class="field"><label for="palletL">托盘长（mm）</label><input id="palletL" type="number" value="1200" min="1" max="50000"></div>
-    <div class="field"><label for="palletW">托盘宽（mm）</label><input id="palletW" type="number" value="1000" min="1" max="50000"></div>
+    <div class="field"><label for="palletL">主托长（mm）</label><input id="palletL" type="number" value="1200" min="1" max="50000"></div>
+    <div class="field"><label for="palletW">主托宽（mm）</label><input id="palletW" type="number" value="1000" min="1" max="50000"></div>
     <div class="field"><label for="palletH">含托最大高度（mm）</label><input id="palletH" type="number" value="1800" min="1" max="50000"></div>
-    <div class="field"><label for="palletQty">整单可用托盘数</label><input id="palletQty" type="number" value="20" min="1" max="10000"></div>
+    <div class="field"><label for="palletQty">主托库存（整单）</label><input id="palletQty" type="number" value="20" min="1" max="10000"></div>
+    <div class="full">
+      <div class="pallet-stock">
+        <button class="ghost" type="button" id="addPalletType">＋ 添加附托规格</button>
+        <div class="sub">最多混用 3 种规格。库存分开计算，限高、厚度、自重、承重和进叉等设置共用。</div>
+      </div>
+      <div id="palletAlternatives"></div>
+    </div>
     <div class="field"><label for="palletThickness">托盘底板厚度（mm）</label><input id="palletThickness" type="number" value="144" min="1" max="2000"></div>
     <div class="field"><label for="palletGap">托盘最小净间距（mm）</label><input id="palletGap" type="number" value="50" min="50" max="10000"></div>
     <div class="field"><label for="palletEmptyKg">托盘自重（kg）</label><input id="palletEmptyKg" type="number" min="0" max="100000" step="any" placeholder="未填写，未校验"></div>
@@ -115,7 +137,7 @@
 <div class="card"><div class="cardhead"><div><h2>方案预览</h2><div class="sub" id="resultSub">等待计算</div></div><div style="display:flex;gap:8px;align-items:center"><span class="simtag">独立校验 / Three.js WebGL</span><button class="ghost" id="exportBtn">导出清单</button></div></div><div class="metrics"><div class="metric"><span>已装 / 总数</span><strong id="loadedMetric">—</strong></div><div class="metric"><span>体积利用率</span><strong id="volumeMetric">—</strong></div><div class="metric"><span>重量利用率</span><strong id="weightMetric">—</strong></div><div class="metric"><span>使用柜数</span><strong id="containerMetric">—</strong></div></div><div id="planDiagnostics" class="plan-diagnostics"><span class="diagnostic-chip">计算后显示每柜重心与门口空余</span></div><div class="orientation-summary"><span class="head">虚拟车头：里面 / 先装</span><b>装载方向：柜门 → 柜头</b><span class="door">双开柜门：装卸口 / 后装</span></div><div class="viewer"><div class="toolbar"><div class="pills"><button class="active" data-view="3d">3D 视图</button><button data-view="top">俯视图</button><button data-view="side">侧视图</button></div><div class="viewinfo">拖动视角 · 滚轮缩放</div></div><div id="empty" class="empty"><div><strong>还没有计算结果</strong>点击“生成装柜方案”查看三维布局</div></div><div id="scene" class="scene hidden"><div id="containers"></div></div><div id="renderStatus" class="render-status hidden"></div><div id="dimensionNote" class="dimension-note hidden"></div></div><div class="legend" id="legend"></div></div>
 </section>
 </div></main></div>
-<script src="/cargo/assets/index-D5jndoPs.js?v=pallet-1"></script>
+<script src="/cargo/assets/index-D5jndoPs.js?v=pallet-2"></script>
 <script>
 const cargoPanelLimits={left:620,right:560,splitter:14,defaultRatio:.56,breakpoint:1180};
 function clampCargoPanelLeft(totalWidth,requestedLeft){const maxLeft=totalWidth-cargoPanelLimits.right-cargoPanelLimits.splitter;return Math.min(maxLeft,Math.max(cargoPanelLimits.left,requestedLeft))}
@@ -143,16 +165,20 @@ renderProducts();body.addEventListener('change',e=>{let i=+e.target.dataset.i,k=
 document.getElementById('addProduct').onclick=()=>{let n=products.length+1;products.push({name:`新产品 ${n}`,sku:`SKU-${1000+n}`,l:500,w:400,h:300,q:100,kg:10,rotate:true,side:false,color:colors[products.length%colors.length],...defaultSafety});renderProducts()};
 const cargoGoals={
   loose:{'complete-order':'优先装完订单',volume:'优先体积利用率','weight-balance':'优先重量均衡'},
-  pallet:{'complete-order':'整单少用柜',proportional:'按比例齐发','max-count':'优先多装箱','group-sku':'同款集中','min-mixed':'最少混托'}
+  pallet:{'balanced-volume':'兼顾体积与齐发（推荐）','max-volume':'实货体积优先','min-pallets':'整单少用托','door-space':'预留门侧空间','complete-order':'整单少用柜',proportional:'按比例齐发','max-count':'优先多装箱','group-sku':'同款集中','min-mixed':'最少混托'}
 };
 const palletGoalHints={
+  'balanced-volume':'兼顾实货体积和各款发货比例，尽量避免某一款缺货。',
+  'max-volume':'优先多装实货体积。个别款可能完全未装，请核对各款数量。',
+  'min-pallets':'装完订单后优先减少用托数。装不完时优先实货体积。',
+  'door-space':'同等用柜数和实货体积下，尽量把余长连续留在门侧。',
   'complete-order':'优先用较少货柜装完订单。装不完时，尽量兼顾各款发货比例。',
   proportional:'尽量让各款的已装数量占该款订单的比例相近。',
   'max-count':'优先装入更多箱，体积较大的产品可能留到下一批。',
   'group-sku':'同款货物优先集中码放，方便按款分拣。',
   'min-mixed':'尽量减少混装托盘。完全禁止混装可选择“每托仅限同款”。'
 };
-const rememberedGoal={loose:'complete-order',pallet:'complete-order'};
+const rememberedGoal={loose:'complete-order',pallet:'balanced-volume'};
 const goalField=document.getElementById('optimizationGoal');
 function setCargoMode(next,goal=rememberedGoal[next]){
   mode=next;
@@ -172,6 +198,55 @@ function setCargoMode(next,goal=rememberedGoal[next]){
 goalField.onchange=()=>{rememberedGoal[mode]=goalField.value;updateSearchModeHint()};
 document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>setCargoMode(button.dataset.mode));
 document.getElementById('palletFields').addEventListener('input',updateSearchModeHint);
+const altList=document.getElementById('palletAlternatives'),addPalletType=document.getElementById('addPalletType');
+function showPalletAlternatives(rows=[]){
+  altList.replaceChildren();
+  addPalletType.hidden=rows.length>=2;
+  rows.forEach(({l='',w='',qty=''},i)=>{
+    const id='palletAlt'+(i+1),name='附托 '+(i+1);
+    const row=document.createElement('div');
+    row.className='pallet-alt dims';
+    row.innerHTML=`
+      <div class="field"><div class="pallet-alt-head"><label for="${id}Preset">${name}</label>
+        <button class="remove" type="button" aria-label="删除${name}">删除</button></div>
+        <select id="${id}Preset"><option value="">自定义尺寸</option>
+          <option value="1200x800">1200 × 800</option><option value="1200x1000">1200 × 1000</option>
+          <option value="1100x1100">1100 × 1100</option><option value="1140x1140">1140 × 1140</option>
+        </select></div>
+      <div class="field"><label for="${id}L">${name} 长（mm）</label><input id="${id}L" type="number" min="1" max="50000"></div>
+      <div class="field"><label for="${id}W">${name} 宽（mm）</label><input id="${id}W" type="number" min="1" max="50000"></div>
+      <div class="field"><label for="${id}Qty">${name} 库存（整单）</label><input id="${id}Qty" type="number" min="1" max="10000"></div>`;
+    const preset=row.querySelector('select'),[length,width,count]=row.querySelectorAll('input');
+    length.value=l;width.value=w;count.value=qty;
+    const matchPreset=()=>preset.value=[...preset.options].find(o=>o.value===length.value+'x'+width.value)?.value??'';
+    length.oninput=width.oninput=matchPreset;
+    matchPreset();
+    preset.onchange=()=>{
+      if(preset.value)[length.value,width.value]=preset.value.split('x');
+      else length.value=width.value='';
+      markStale();
+      (preset.value?count:length).focus();
+    };
+    row.querySelector('button').onclick=()=>{
+      showPalletAlternatives(palletRows().filter((_,j)=>j!==i));
+      markStale();
+      addPalletType.focus();
+    };
+    altList.append(row);
+  });
+}
+function palletRows(){
+  return [...altList.children].map(row=>{
+    const [l,w,qty]=row.querySelectorAll('input');
+    return {l:l.value,w:w.value,qty:qty.value};
+  });
+}
+addPalletType.onclick=()=>{
+  const rows=palletRows();
+  if(rows.length>=2)return;
+  showPalletAlternatives([...rows,{}]);
+  altList.lastElementChild.querySelector('select').focus();
+};
 setCargoMode(mode);
 const capacities={"20GP":{v:33.2,kg:28200,l:5898,w:2352,h:2393},"40GP":{v:67.7,kg:26700,l:12032,w:2352,h:2393},"40HQ":{v:76.3,kg:26500,l:12032,w:2352,h:2698}};
 const operationalFieldIds=['doorWidthMm','doorHeightMm','maxFloorLoadKgM2','maxLongitudinalOffsetMm','maxLateralOffsetMm'];
@@ -188,10 +263,34 @@ function containerSafetyFromForm(){
   if((limits.doorWidthMm===null)!==(limits.doorHeightMm===null))throw new Error('请同时填写柜门净宽和净高，或将两项留空。');
   return limits;
 }
+function palletStockError(p){
+  const seen=new Set(),edge=Math.max(p.edgeMm??0,p.conservative?10:0);
+  if(p.alternatives?.length>2)return '最多添加两种附托规格。';
+  for(const [i,{l,w,qty}] of [p,...(p.alternatives??[])].entries()){
+    const name=i?'附托 '+i:'主托';
+    if(![l,w].every(v=>Number.isInteger(v)&&v>=1&&v<=50000))return name+'的长和宽须为 1–50000 的整数毫米。';
+    if((i||qty!=null)&&(!Number.isInteger(qty)||qty<1||qty>10000))return name+'的库存须为 1–10000 的整数。';
+    if(2*edge>=Math.min(l,w))return name+'的两侧留空已占满托面，请减小每边留空或调整尺寸。';
+    const key=Math.min(l,w)+'x'+Math.max(l,w);
+    if(seen.has(key))return name+'与已有规格重复（长宽互换视为同一规格），请合并库存。';
+    seen.add(key);
+  }
+}
 function palletSafetyFromForm(){
   const heightMm=optionalLimit('palletThickness',1,2000);
   if(heightMm===null)throw new Error('请填写托盘底板厚度。');
+  const alternatives=[];
+  if(mode==='pallet'){
+    for(const id of ['palletAlt1','palletAlt2']){
+      if(!document.getElementById(id+'L'))continue;
+      const l=optionalLimit(id+'L',1),w=optionalLimit(id+'W',1),qty=optionalLimit(id+'Qty',1,10000);
+      if(l===null&&w===null&&qty===null)continue;
+      if(id==='palletAlt2'&&!alternatives.length)throw new Error('附托 1 为空，请补全或删除这一行。');
+      alternatives.push({l,w,qty});
+    }
+  }
   return {
+    ...(alternatives.length?{alternatives}:{}),
     heightMm,emptyWeightKg:optionalLimit('palletEmptyKg',0,100000),maxLoadKg:optionalLimit('palletMaxLoadKg',1,100000),
     edgeMm:optionalLimit('palletEdgeMm',0,10000)??0,
     toleranceMm:optionalLimit('palletToleranceMm',0,10000)??0,
@@ -230,7 +329,8 @@ function cargoInputFromForm(){
       pallet.allowStack=false;
       input.products.forEach(product=>product.side=false);
     }
-    if(2*pallet.edgeMm>=Math.min(pallet.l,pallet.w))throw new Error('两侧留空已占满托盘，请减小每边留空或调整托盘尺寸。');
+    const stockError=palletStockError(pallet);
+    if(stockError)throw new Error(stockError);
     if(pallet.heightMm>=pallet.maxH)throw new Error('托盘底板厚度必须小于含托最大高度。');
   }
   return input;
@@ -290,7 +390,7 @@ async function solve(){
   try{
     const input=cargoInputFromForm(),snapshot=cargoSnapshotFromForm();
     snapshot.result=null;
-    const {runCargoPlan}=await import('./solver/client.js?v=pallet-1');
+    const {runCargoPlan}=await import('./solver/client.js?v=pallet-2');
     if(generation!==cargoRunGeneration)return;
     activeCargoRun=runCargoPlan(input,{onProgress:progress=>{
       if(generation!==cargoRunGeneration)return;
@@ -304,12 +404,13 @@ async function solve(){
     solveProgress.textContent=(labels[result.search?.stopReason]||'计算完成')+' · '+(result.search?.attempts??0)+' 次试算';
     if(mode==='pallet'&&result.search){
       const strategy=result.search.strategy;
-      const name=({'pallet-stack':'整托叠放','pallet-grid':'规则排列',baseline:'原始排法','empty-after-rejection':'无有效排法'})[strategy]
+      const name=({'pallet-joint':'多柜联合重排','pallet-stack':'整托叠放','pallet-grid':'规则排列',baseline:'原始排法','empty-after-rejection':'无有效排法'})[strategy]
         ??cargoGoals.pallet[strategy?.replace(/^pallet-/,'')]??strategy;
       solveProgress.textContent+=' · '+result.search.validCandidates+' 个方案通过校验 · 采用'+name;
     }
     if(restoring)compareRestoredCargoAudit();
     else await persistCargoSnapshot({...snapshot,result:window.latestCargoAudit});
+    if(generation===cargoRunGeneration)showPalletTools(input,result);
   }catch(error){
     if(generation!==cargoRunGeneration)return;
     const warning=document.getElementById('warning');
@@ -340,8 +441,45 @@ const guideHost=document.createElement('div');
 guideHost.id='palletGuide';
 guideHost.hidden=true;
 stepPanel.closest('.card').after(guideHost);
-let selectGuide;
+const spaceHost=document.createElement('div'),comparisonHost=document.createElement('div');
+spaceHost.id='palletSpace';
+comparisonHost.id='palletComparisons';
+comparisonHost.className='card';
+spaceHost.hidden=comparisonHost.hidden=true;
+guideHost.before(spaceHost);
+document.querySelector('.cargo-load-details').before(comparisonHost);
+let selectGuide,clearSpace,clearComparisons;
+async function showPalletTools(input,result){
+  if(input.mode!=='pallet')return;
+  try{
+    const {renderPalletSpace}=await import('./solver/pallet-space.js?v=pallet-2');
+    if(window.latestCargoResult!==result)return;
+    clearSpace=renderPalletSpace(spaceHost,input,result);
+  }catch(error){
+    console.warn('未用空间分析未完成',error);
+  }
+  if(result.search?.stopReason==='cancelled')return;
+  try{
+    const {renderComparisons}=await import('./solver/pallet-insights.js?v=pallet-2');
+    if(window.latestCargoResult!==result)return;
+    clearComparisons=renderComparisons(comparisonHost,input,result,cargoGoals.pallet,({goal,conservative,height})=>{
+      if(window.latestCargoResult!==result||activeCargoRun)return;
+      if(height){
+        if(!confirm('将含托限高从 '+input.pallet.maxH+' mm 调至 '+height.maxH+' mm 并重新计算？请先确认柜门净高、进叉余量和承重。'))return;
+        document.getElementById('palletH').value=height.maxH;
+      }
+      if(conservative)document.getElementById('palletConservative').value='true';
+      if(goal)goalField.value=rememberedGoal.pallet=goal;
+      updateSearchModeHint();
+      solve();
+    });
+  }catch(error){
+    console.warn('托盘方案对比未完成',error);
+  }
+}
 function resetPalletGuide(){
+  clearSpace?.();clearComparisons?.();
+  clearSpace=clearComparisons=null;
   if(!guideHost.hidden)window.cargoViewer.highlightPallet(null);
   guideHost.hidden=true;
   guideHost.replaceChildren();
@@ -395,7 +533,7 @@ async function showLoadingSteps(input,result){
   selectContainer();
   if(input.mode==='pallet'){
     try {
-      const {renderPalletGuide}=await import('./solver/pallet-guide.js?v=pallet-1');
+      const {renderPalletGuide}=await import('./solver/pallet-guide.js?v=pallet-2');
       if(window.latestCargoResult!==result)return;
       guideHost.hidden=false;
       selectGuide=renderPalletGuide(guideHost,input,result,(id,ci)=>{
@@ -475,40 +613,61 @@ function showCargoSnapshotLink(url,id,resultHash){
 }
 // Snapshot v2 ignores new pallet fields. Preserve them inside the stored strategy
 // so the existing result hash covers them and the sharing URL stays unchanged.
-// |p=1GFB[_edgeMm[_toleranceMm[_maxTopKg]]], G/F are stable indices, B is a bit mask.
-const linkGoals=['complete-order','proportional','max-count','group-sku','min-mixed'];
+// |p=1GFB[_edgeMm[_toleranceMm[_maxTopKg]]][~stock]
+// G/F are stable indices. Each added size takes 4+4+3 base-36 digits for l/w/qty.
+const linkGoals=['complete-order','proportional','max-count','group-sku','min-mixed','max-volume','balanced-volume','min-pallets','door-space'];
 const linkForks=['both','short','long'];
+const linkStrategies=['baseline','empty-after-rejection','pallet-stack','pallet-joint','pallet-grid',...linkGoals.map(g=>'pallet-'+g)];
 function palletLinkParam({mode,optimizationGoal,pallet:p}){
   if(mode!=='pallet')return '';
   const flags=Number(!!p.allowStack)+2*Number(!!p.conservative);
   const key='1'+linkGoals.indexOf(optimizationGoal)+linkForks.indexOf(p.forkEntry??'both')+flags;
   const numbers=[p.edgeMm??0,p.toleranceMm??0,p.maxTopKg];
   const size=p.maxTopKg!=null?3:p.toleranceMm?2:p.edgeMm?1:0;
-  return key==='1000'&&!size?'':[key,...numbers.slice(0,size)].join('_');
+  const stock=(p.alternatives??[]).map(({l,w,qty})=>
+    l.toString(36).padStart(4,'0')+w.toString(36).padStart(4,'0')+qty.toString(36).padStart(3,'0')).join('');
+  if(key==='1000'&&!size&&!stock)return '';
+  return [key,...numbers.slice(0,size)].join('_')+(stock?'~'+stock:'');
 }
 function snapshotForTransport(snapshot){
   const param=palletLinkParam(snapshot);
   if(!param)return snapshot;
   const {result}=snapshot;
+  let strategy=result.search.strategy;
+  // Long decimal top loads can exceed the existing 80-character storage limit.
+  if(strategy.length+3+param.length>80){
+    const index=linkStrategies.indexOf(strategy);
+    if(index<0)throw new Error('当前求解策略过长，无法保存托盘参数。');
+    strategy='!'+index;
+  }
   return {...snapshot,optimizationGoal:'complete-order',result:{...result,
-    search:{...result.search,strategy:result.search.strategy+'|p='+param}}};
+    search:{...result.search,strategy:strategy+'|p='+param}}};
 }
 function restorePalletLink(snapshot){
   const search=snapshot.result?.search;
   const [strategy,param,...extra]=(search?.strategy??'').split('|p=');
   if(param===undefined)return;
   const invalid=()=>{throw new Error('保存的托盘参数无效或版本不支持，请重新生成测试网址。')};
-  if(snapshot.mode!=='pallet'||snapshot.optimizationGoal!=='complete-order'||!strategy||extra.length||
-      !/^1[0-4][0-2][0-3](?:_\d{1,5}(?:_\d{1,5}(?:_\d+(?:\.\d+)?(?:e-\d+)?)?)?)?$/.test(param))invalid();
-  const [key,edgeMm=0,toleranceMm=0,maxTopKg=null]=param.split('_').map(Number);
+  if(snapshot.mode!=='pallet'||snapshot.optimizationGoal!=='complete-order'||!strategy||extra.length||search.strategy.length>80||
+      !/^1[0-8][0-2][0-3](?:_\d{1,5}(?:_\d{1,5}(?:_\d+(?:\.\d+)?(?:e-\d+)?)?)?)?(?:~(?:[0-9a-z]{11}){1,2})?$/.test(param))invalid();
+  const [safety,stock='']=param.split('~');
+  const [key,edgeMm=0,toleranceMm=0,maxTopKg=null]=safety.split('_').map(Number);
   const flags=key%10;
-  if(edgeMm>10000||toleranceMm>10000||maxTopKg>100000||
-      2*Math.max(edgeMm,flags&2?10:0)>=Math.min(snapshot.pallet.l,snapshot.pallet.w))invalid();
-  snapshot.optimizationGoal=linkGoals[param[1]];
-  Object.assign(snapshot.pallet,{edgeMm,toleranceMm,maxTopKg,forkEntry:linkForks[param[2]],
-    allowStack:!!(flags&1),conservative:!!(flags&2)});
-  if(palletLinkParam(snapshot)!==param)invalid();
-  search.strategy=strategy;
+  if(edgeMm>10000||toleranceMm>10000||maxTopKg>100000)invalid();
+  const alternatives=[];
+  for(let i=0;i<stock.length;i+=11){
+    alternatives.push({l:parseInt(stock.slice(i,i+4),36),w:parseInt(stock.slice(i+4,i+8),36),qty:parseInt(stock.slice(i+8,i+11),36)});
+  }
+  const pallet={...snapshot.pallet,edgeMm,toleranceMm,maxTopKg,forkEntry:linkForks[param[2]],
+    allowStack:!!(flags&1),conservative:!!(flags&2)};
+  if(alternatives.length)pallet.alternatives=alternatives;
+  const optimizationGoal=linkGoals[param[1]];
+  if(palletStockError(pallet)||palletLinkParam({...snapshot,pallet,optimizationGoal})!==param)invalid();
+  const original=strategy.startsWith('!')?linkStrategies[strategy.slice(1)]:strategy;
+  if(typeof original!=='string'||!original)invalid();
+  Object.assign(snapshot.pallet,pallet);
+  snapshot.optimizationGoal=optimizationGoal;
+  search.strategy=original;
 }
 async function persistCargoSnapshot(snapshot=cargoSnapshotFromForm()){
   const status=document.getElementById('shareStatus');
@@ -539,6 +698,7 @@ function applyCargoSnapshot(snapshot){
   document.getElementById('palletW').value=snapshot.pallet.w;
   document.getElementById('palletH').value=snapshot.pallet.h;
   document.getElementById('palletQty').value=snapshot.pallet.qty;
+  showPalletAlternatives(snapshot.pallet.alternatives);
   document.getElementById('palletGap').value=snapshot.pallet.gap;
   document.getElementById('palletPackingMode').value=snapshot.pallet.packingMode;
   document.getElementById('allowLooseCargo').value=String(snapshot.pallet.allowLooseCargo);

@@ -2,9 +2,9 @@ import {
   allowedOrientations, applyTopLoad, boxesOverlap, canPassDoor, computeContainerDiagnostics,
   computeLooseGapStats, directSupportItems, makeBox, normalizeInput, solveBaseline,
   supportRatio, toBrowserResult, validateStackSafety,
-} from "./core.js?v=pallet-1";
+} from "./core.js?v=pallet-2";
 
-import { palletSearch, palletScore } from './pallet-search.js?v=pallet-1';
+import { palletSearch, palletScore } from './pallet-search.js?v=pallet-2';
 
 const EPS = 1e-6;
 const volume = box => box.length * box.width * box.height;
@@ -232,7 +232,7 @@ export function* searchPlans(input, controls = {}) {
   };
   // The old layer solver ignores edge/fork constraints and can spend an entire
   // worker budget on tiny cartons. Keep it as a comparator only where useful.
-  const skipLayer = input.mode === 'pallet' && (input.pallet.edgeMm > 0 ||
+  const skipLayer = input.mode === 'pallet' && (controls.skipLayer || input.pallet.alternatives?.length || input.pallet.edgeMm > 0 ||
     (input.pallet.forkEntry && input.pallet.forkEntry !== 'both') ||
     input.products.reduce((n,p) => n+p.q,0) > 4000);
   const baseline = controls.baseline ?? solveBaseline(input, skipLayer ? {shouldStop:()=>true} : controls);

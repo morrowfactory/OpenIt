@@ -196,13 +196,23 @@ export function validateResult(input, result) {
   };
   const warn = message => warningSet.add(message);
   const { cargo, pallets } = normalized(result);
+  const palletTypes = input.pallet ? [input.pallet, ...(input.pallet.alternatives ?? [])] : [];
+  const used = palletTypes.map(() => 0);
+  for (const [i, type] of palletTypes.entries()) {
+    if (!type || ![type.l, type.w].every(d => finite(d) && d > 0) ||
+        ((i > 0 || type.qty != null) && (!Number.isInteger(type.qty) || type.qty < 0))) {
+      fail('PALLET_TYPE', `托盘规格 ${i + 1} 的尺寸或库存无效。`);
+    }
+  }
   if (result.sceneItems) for (const [kind, items, placements] of [['cargo', cargo, result.placements], ['pallet', pallets, result.palletPlacements]]) {
     if (!placements) continue;
     const sceneItems = result.sceneItems.filter(item => item.kind === kind);
     if (sceneItems.length !== items.length) fail('SCENE_COUNT_MISMATCH', kind === 'cargo' ? '场景箱数与实际放置箱数不一致。' : '场景托盘数与实际放置托盘数不一致。');
     for (let index = 0; index < Math.min(items.length, sceneItems.length); index++) {
       const raw = items[index], scene = boxOf(sceneItems[index], index, kind);
-      const sameItem = kind === 'pallet' ? raw.id === scene.id : raw.productIndex === scene.productIndex && raw.palletId === scene.palletId;
+      const sameItem = kind === 'pallet'
+        ? raw.id === scene.id && (scene.palletTypeIndex == null || scene.palletTypeIndex === (raw.palletTypeIndex ?? 0))
+        : raw.productIndex === scene.productIndex && raw.palletId === scene.palletId;
       if (!sameItem || raw.containerIndex !== scene.containerIndex || !['x', 'y', 'z', 'l', 'w', 'h'].every(key => close(raw[key], scene[key]))) fail('SCENE_PLACEMENT_MISMATCH', '场景中的产品、托盘、货柜、位置或尺寸与实际放置结果不一致。', raw);
     }
   }
@@ -242,9 +252,15 @@ export function validateResult(input, result) {
       if (box.orientation?.upsideDown || orientationCode?.endsWith('_INVERTED')) fail('ORIENTATION', '当前产品配置不允许倒置。', box);
       if (!finite(product.maxTopKg)) warn(`产品 ${product.sku ?? box.productIndex + 1} 未提供顶部承重，顶部承重未校验。`);
     } else {
-      const p = input.pallet;
-      if (p && ![[p.l, p.w], [p.w, p.l]].some(([l, w]) => close(l, box.l) && close(w, box.w))) fail('PALLET_DIMENSIONS', '托盘尺寸与输入不符。', box);
-      if (p && !close(box.h, p.heightMm ?? 144)) fail('PALLET_HEIGHT', '托盘底板厚度与输入不符。', box);
+      const typeIndex = box.palletTypeIndex ?? (palletTypes.length === 1 ? 0 : undefined);
+      const type = Number.isInteger(typeIndex) && palletTypes[typeIndex];
+      if (!type) fail('PALLET_TYPE', '托盘未指定有效的库存规格。', box);
+      else {
+        used[typeIndex]++;
+        if (![[type.l, type.w], [type.w, type.l]].some(([l, w]) => close(l, box.l) && close(w, box.w)))
+          fail('PALLET_DIMENSIONS', '托盘尺寸与指定库存规格不符。', box);
+      }
+      if (input.pallet && !close(box.h, input.pallet.heightMm ?? 144)) fail('PALLET_HEIGHT', '托盘底板厚度与输入不符。', box);
     }
     validBoxes.push(box);
   }
@@ -263,7 +279,10 @@ export function validateResult(input, result) {
     });
   }
   if (input.mode === 'pallet' && cargo.length && !pallets.length) fail('PALLET_MISSING', '托盘装载结果缺少托盘位置，无法确认支撑与数量。');
-  if (finite(input.pallet?.qty) && pallets.length > input.pallet.qty) fail('PALLET_QUANTITY', '使用托盘数超过输入的可用托盘数量。');
+  for (const [i, n] of used.entries()) {
+    const qty = palletTypes[i]?.qty;
+    if (finite(qty) && n > qty) fail('PALLET_QUANTITY', `托盘规格 ${i + 1} 已用 ${n} 托，超过整单库存 ${qty} 托。`);
+  }
   if (finite(result.palletsUsed) && result.palletsUsed !== pallets.length) fail('PALLET_COUNT_MISMATCH', '使用托盘汇总数与实际托盘位置不一致。');
   if (pallets.length && !finite(input.pallet?.maxLoadKg)) warn('采用默认托盘承重 1000 kg，未核实实际额定值。');
   if (input.mode === 'pallet' && input.pallet?.allowStack === true) {

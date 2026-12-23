@@ -1,4 +1,5 @@
-import { allowedOrientations } from './core.js?v=pallet-1';
+import { allowedOrientations } from './core.js?v=pallet-2';
+import { bridgedColumns, pinwheels } from './pallet-interlock.js?v=pallet-2';
 
 const EPS = 1e-6;
 const sum = values => values.reduce((a, b) => a + b, 0);
@@ -24,7 +25,8 @@ export function palletPatterns(input, products, ids, slot, maxWeight, height, st
         ny = Math.floor((W + EPS) / dy);
       if (nx < 1 || ny < 1 || stopped()) continue;
       const byWeight = p.weightG ? Math.floor((maxWeight + EPS) / p.weightG) : Infinity;
-      const byTop = p.weightG && p.maxTopLoadG != null ? 1 + Math.floor((p.maxTopLoadG + EPS) / p.weightG) : Infinity;
+      const byTop =
+        p.weightG && p.maxTopLoadG != null ? 1 + Math.floor((p.maxTopLoadG + EPS) / p.weightG) : Infinity;
       const layers = Math.min(
         Math.floor((height + EPS) / o.heightMm),
         p.stackable ? (p.maxStackLayers ?? Infinity) : 1,
@@ -83,6 +85,7 @@ export function palletPatterns(input, products, ids, slot, maxWeight, height, st
   const xs = spans('lengthMm', L),
     ys = spans('widthMm', W);
   const fit = (values, length) => values.findLast(n => n <= length + EPS);
+  const bridges = [...bridgedColumns(tiles, products, L, W, height, maxWeight, slot.maxLayers)];
   const memo = new Map();
   let checks = 0;
   function cut(l, w) {
@@ -94,6 +97,11 @@ export function palletPatterns(input, products, ids, slot, maxWeight, height, st
       if (t.o.lengthMm <= l + EPS && t.o.widthMm <= w + EPS) {
         const counts = products.map((_, i) => (i === t.i ? t.n : 0));
         variants.set(counts.join(), pattern([t], counts));
+      }
+    for (const b of bridges)
+      if (b.l <= l + EPS && b.w <= w + EPS) {
+        const counts = products.map((_, i) => (i === b.i ? b.count : 0));
+        if (!variants.has(counts.join())) variants.set(counts.join(), pattern(b.columns, counts));
       }
     outer: for (const along of [true, false]) {
       const size = along ? l : w,
@@ -141,6 +149,8 @@ export function palletPatterns(input, products, ids, slot, maxWeight, height, st
     return result;
   }
   const candidates = cut(xs.at(-1), ys.at(-1));
+  for (const { columns, counts } of pinwheels(tiles, products, L, W, maxWeight, mixed, stopped))
+    candidates.push(pattern(columns, counts));
   // Retain pure alternatives even if a mixed pattern dominates their counts.
   return [
     ...basic,
@@ -158,6 +168,11 @@ export function allocatePatterns(input, slots, remaining, goal, limit, stopped) 
   const full = input.pallet.allowLooseCargo === false;
   const byCount = goal === 'max-count',
     pure = goal === 'group-sku' || goal === 'min-mixed';
+  const cubes = input.products.map(b => b.originalVolumeMm3 ?? b.l * b.w * b.h);
+  const orderCube = remaining.reduce((s, n, i) => s + n * cubes[i], 0);
+  const averageCube = orderCube / sum(remaining);
+  const volumeFirst = goal === 'max-volume' || goal === 'min-pallets' || goal === 'door-space';
+  const balanced = goal === 'balanced-volume' || goal === 'complete-order';
   const breadth = Math.min(
     440,
     Math.max(8, Math.floor(350000 / (slots.length * Math.max(1, ...slots.map(a => a.length)))))
@@ -190,7 +205,19 @@ export function allocatePatterns(input, slots, remaining, goal, limit, stopped) 
           if (next.has(key) && (!pure || next.get(key).mixed <= mixed)) continue;
           const coverage = Math.min(...focus.map(i => counts[i] / remaining[i]));
           const kinds = focus.filter(i => counts[i]).length;
-          next.set(key, { counts, path: [...s.path, { index, selection: p }], total, coverage, kinds, mixed });
+          const cube = counts.reduce((s, n, i) => s + n * cubes[i], 0);
+          // Penalize under-served lines while keeping dense patterns on the frontier.
+          const merit = balancedMerit(cube, orderCube, coverage, total * averageCube);
+          next.set(key, {
+            counts,
+            path: [...s.path, { index, selection: p }],
+            total,
+            coverage,
+            kinds,
+            mixed,
+            cube,
+            merit,
+          });
         }
       if (!advanced && !next.has(s.counts.join())) next.set(s.counts.join(), s);
     }
@@ -198,6 +225,8 @@ export function allocatePatterns(input, slots, remaining, goal, limit, stopped) 
     states = [...next.values()]
       .sort((a, b) => {
         if (byCount) return b.total - a.total || b.kinds - a.kinds;
+        if (volumeFirst) return b.cube - a.cube || b.coverage - a.coverage;
+        if (balanced) return b.merit - a.merit || b.total - a.total;
         if (pure)
           return (
             (b.coverage === 1) - (a.coverage === 1) ||
@@ -211,4 +240,10 @@ export function allocatePatterns(input, slots, remaining, goal, limit, stopped) 
     if (states[0].coverage === 1 || states.every(s => s.path.length === limit)) break;
   }
   return states[0].path;
+}
+
+// Allow rounding near proportional fulfilment, then charge for lagging SKUs.
+// A small count bonus breaks near-ties between dense plans.
+export function balancedMerit(cube, orderCube, coverage, equivalentCube) {
+  return cube + 0.1 * equivalentCube - Math.max(0, 0.97 * cube - coverage * orderCube);
 }
