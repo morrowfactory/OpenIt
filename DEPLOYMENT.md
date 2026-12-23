@@ -25,6 +25,19 @@ These names refer to the same application lineage. The active production process
 
 Do not start the old `openit_cc` BT Panel Node project while PM2 `openit` is running. The BT record was configured with a different port and previously failed with an invalid `PORT=3001` startup invocation.
 
+## 分产品发布日志
+
+零件云图页脚链接到 `/releases/`，Open Cargo 的日志保留在 `/cargo/#cargo-releases`。历史基线截至 V261223.13（`faef8b6`）。新版本由 GitHub Actions 在打包前生成，无需手工编辑页面。发布前端或 Cargo 时只更新对应产品，整站发布同时更新。仅检查、未发布的主线提交和重复部署不会增加条目。
+
+版本号按北京时间提交日和主线第一父链的当日序号计算。默认展示中文合并标题。需要分别描述同次发布的两个产品时，在合并提交正文的末尾空一行，再添加以下独立行。请仅填写可公开的中文说明。
+
+```text
+Release-Note: 零件云图：改进工程图纸预览。
+Release-Note: Open Cargo：改进装柜步骤回放。
+```
+
+生成器从已上线页面读取历史提交号，按完整主线重建正文，验证顺序并转义 HTML。国内站使用国际站 Cargo 已发布的提交列表，仍核对产物清单。仅同步装柜功能时保留零件云图日志。若单独发布国际站前端，仍需按授权通过国内站独立工作流发布前端。公网验收会比对日志文件，回退时日志随原代码包恢复。
+
 ## GitHub Deployment
 
 Production releases should use the `Deploy OpenIt` GitHub Actions workflow.

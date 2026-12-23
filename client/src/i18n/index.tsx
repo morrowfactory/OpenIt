@@ -19,10 +19,7 @@ const languageNames: Record<Language, string> = {
 };
 
 const en: Dictionary = {
-  "releases.title": "OpenIt release notes",
-  "releases.cargo": "Open Cargo release notes",
-  "releases.tools": "Try the STEP and DXF samples. Measure distances, inspect cross sections and explode assemblies in the 3D viewer.",
-  "releases.engine": "DWG and STEP preview engines and open-source fonts now load directly from this site.",
+  "releases.link": "Release notes",
   "studio.examples": "Examples",
   "studio.tree": "Model components",
   "studio.filter": "Filter components",
@@ -300,10 +297,7 @@ const en: Dictionary = {
 };
 
 const zh: Dictionary = {
-  "releases.title": "零件云图发布日志",
-  "releases.cargo": "Open Cargo 发布日志",
-  "releases.tools": "新增 STEP 和 DXF 示例文件。预览三维模型时，可测量两点距离、查看剖面或展开装配体。",
-  "releases.engine": "DWG 和 STEP 预览引擎、开源字体改由本站提供，减少外部资源失效导致的加载错误。",
+  "releases.link": "发布日志",
   "studio.examples": "示例文件",
   "studio.tree": "模型结构",
   "studio.filter": "搜索零件",

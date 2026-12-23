@@ -63,6 +63,15 @@ export function SiteFooter() {
           <ExternalLink className="h-3 w-3" />
         </a>
         <span className="text-xs text-slate-300">v1.4.0</span>
+        <a
+          href="/releases/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline"
+        >
+          {t("releases.link")}
+          <ExternalLink className="h-3 w-3" />
+        </a>
       </div>
     </footer>
   );

@@ -5,6 +5,9 @@ on:
     paths:
       - 'cargo/**'
       - 'scripts/cargo-release*'
+      - 'scripts/release-notes*'
+      - 'client/public/releases/**'
+      - '.github/workflows/deploy-cn.yml'
       - '.github/workflows/deploy-openit.yml'
       - '.github/workflows/cargo-ci.yml'
   push:
@@ -12,6 +15,9 @@ on:
     paths:
       - 'cargo/**'
       - 'scripts/cargo-release*'
+      - 'scripts/release-notes*'
+      - 'client/public/releases/**'
+      - '.github/workflows/deploy-cn.yml'
       - '.github/workflows/deploy-openit.yml'
       - '.github/workflows/cargo-ci.yml'
 
@@ -28,4 +34,4 @@ jobs:
         with:
           node-version: '24'
       - run: node --test cargo/*regression.test.mjs
-      - run: node --test scripts/cargo-release-regression.test.mjs
+      - run: node --test scripts/cargo-release-regression.test.mjs scripts/release-notes.test.mjs
