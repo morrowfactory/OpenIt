@@ -61,6 +61,7 @@ test('workflow separates installation, public acceptance, final marker and failu
   assert.match(workflow, /id: install\s+if: \$\{\{ !inputs.check_only \}\}/);
   assert.match(workflow, /id: acceptance\s+if: \$\{\{ steps.install.outcome == 'success' \}\}/);
   assert.match(workflow, /id: finalize\s+if: \$\{\{ steps.acceptance.outcome == 'success' \}\}/);
+  assert.equal(workflow.match(/'\$RUN_KEY' '\$SCOPE'" < scripts\/cargo-release-install.sh/g)?.length, 6);
   assert.ok(workflow.indexOf('id: install') < workflow.indexOf('id: acceptance'));
   assert.ok(workflow.indexOf('id: acceptance') < workflow.indexOf('id: finalize'));
   assert.ok(workflow.indexOf('id: finalize') < workflow.indexOf('id: cleanup'));
@@ -236,6 +237,39 @@ test('Linux atomic exchange, partial failure and public-acceptance rollback pres
     success(run('cleanup', '100-4')); // Idempotent once the accepted set is within policy.
     await assert.rejects(readFile(path.join(irregularBackup, 'accepted')), { code: 'ENOENT' });
     success(run('inventory', '100-4'));
+    await checkProtected();
+
+    // Static deployments must keep the active server revision and never call PM2.
+    const staticSha = 'e'.repeat(40);
+    const cargoRun = (action, key) => spawnSync('bash', [script, action, staticSha, key, 'cargo'],
+      { encoding:'utf8', timeout:30000 });
+    await writeFile(failureFlag, 'must never be consumed');
+    const staticPackage = async key => {
+      const archive = path.join(incoming, `openit-${staticSha}-${key}.tar.gz`);
+      success(spawnSync('tar', ['-C', artifact, '-czf', archive, './cargo', './scripts/cargo-release-check.mjs']));
+      await writeFile(archive + '.sha256', `${digest(await readFile(archive))}  ${path.basename(archive)}\n`);
+    };
+    await writeFile(path.join(artifact,'cargo/index.html'), 'static release');
+    await createManifest(artifact,staticSha);
+    const siteIndex = await readFile(path.join(web,'cargo/index.html'),'utf8');
+    const server = await readFile(path.join(web,'dist/index.js'),'utf8');
+    success(cargoRun('preflight','101-1'));
+    await staticPackage('101-1');
+    success(cargoRun('apply','101-1'));
+    assert.equal(await readFile(path.join(web,'cargo/index.html'),'utf8'), 'static release');
+    assert.notEqual(spawnSync('bash',[script,'rollback',staticSha,'101-1','site']).status,0);
+    success(cargoRun('rollback','101-1'));
+    assert.equal(await readFile(path.join(web,'cargo/index.html'),'utf8'), siteIndex);
+    await staticPackage('101-2');
+    success(cargoRun('apply','101-2'));
+    assert.notEqual(cargoRun('preflight','101-3').status,0, 'Unaccepted Cargo revision cannot pass preflight');
+    success(cargoRun('finalize','101-2'));
+    success(cargoRun('cleanup','101-2'));
+    success(cargoRun('preflight','101-3'));
+    assert.equal((await readFile(path.join(web,'.deploy-sha'),'utf8')).trim(),sha);
+    assert.equal(await readFile(path.join(web,'dist/index.js'),'utf8'),server);
+    assert.equal(await readFile(failureFlag,'utf8'),'must never be consumed');
+    await readFile(path.join(backups, `${sha}-100-4`, 'accepted'));
     await checkProtected();
   } finally {
     await rm(temporary, { recursive: true, force: true });

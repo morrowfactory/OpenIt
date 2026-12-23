@@ -473,15 +473,53 @@ function showCargoSnapshotLink(url,id,resultHash){
     status.append(audit);
   }
 }
+// Snapshot v2 ignores new pallet fields. Preserve them inside the stored strategy
+// so the existing result hash covers them and the sharing URL stays unchanged.
+// |p=1GFB[_edgeMm[_toleranceMm[_maxTopKg]]], G/F are stable indices, B is a bit mask.
+const linkGoals=['complete-order','proportional','max-count','group-sku','min-mixed'];
+const linkForks=['both','short','long'];
+function palletLinkParam({mode,optimizationGoal,pallet:p}){
+  if(mode!=='pallet')return '';
+  const flags=Number(!!p.allowStack)+2*Number(!!p.conservative);
+  const key='1'+linkGoals.indexOf(optimizationGoal)+linkForks.indexOf(p.forkEntry??'both')+flags;
+  const numbers=[p.edgeMm??0,p.toleranceMm??0,p.maxTopKg];
+  const size=p.maxTopKg!=null?3:p.toleranceMm?2:p.edgeMm?1:0;
+  return key==='1000'&&!size?'':[key,...numbers.slice(0,size)].join('_');
+}
+function snapshotForTransport(snapshot){
+  const param=palletLinkParam(snapshot);
+  if(!param)return snapshot;
+  const {result}=snapshot;
+  return {...snapshot,optimizationGoal:'complete-order',result:{...result,
+    search:{...result.search,strategy:result.search.strategy+'|p='+param}}};
+}
+function restorePalletLink(snapshot){
+  const search=snapshot.result?.search;
+  const [strategy,param,...extra]=(search?.strategy??'').split('|p=');
+  if(param===undefined)return;
+  const invalid=()=>{throw new Error('保存的托盘参数无效或版本不支持，请重新生成测试网址。')};
+  if(snapshot.mode!=='pallet'||snapshot.optimizationGoal!=='complete-order'||!strategy||extra.length||
+      !/^1[0-4][0-2][0-3](?:_\d{1,5}(?:_\d{1,5}(?:_\d+(?:\.\d+)?(?:e-\d+)?)?)?)?$/.test(param))invalid();
+  const [key,edgeMm=0,toleranceMm=0,maxTopKg=null]=param.split('_').map(Number);
+  const flags=key%10;
+  if(edgeMm>10000||toleranceMm>10000||maxTopKg>100000||
+      2*Math.max(edgeMm,flags&2?10:0)>=Math.min(snapshot.pallet.l,snapshot.pallet.w))invalid();
+  snapshot.optimizationGoal=linkGoals[param[1]];
+  Object.assign(snapshot.pallet,{edgeMm,toleranceMm,maxTopKg,forkEntry:linkForks[param[2]],
+    allowStack:!!(flags&1),conservative:!!(flags&2)});
+  if(palletLinkParam(snapshot)!==param)invalid();
+  search.strategy=strategy;
+}
 async function persistCargoSnapshot(snapshot=cargoSnapshotFromForm()){
   const status=document.getElementById('shareStatus');
   status.textContent='正在生成测试网址…';
   try{
-    const response=await fetch('/api/cargo-snapshots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshot)});
+    const response=await fetch('/api/cargo-snapshots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshotForTransport(snapshot))});
     const result=await response.json();
     if(!response.ok||!result.id)throw new Error(result.error||'保存失败');
     const url=new URL(window.location.href);
     url.searchParams.set('s',result.id);
+    url.searchParams.delete('p');
     url.hash='';
     history.replaceState(null,'',url);
     showCargoSnapshotLink(url.href,result.id,result.resultHash);
@@ -532,7 +570,12 @@ function compareRestoredCargoAudit(){
   document.getElementById('shareStatus').append(message);
 }
 async function restoreCargoSnapshotFromUrl(){
-  const id=new URL(window.location.href).searchParams.get('s');
+  const url=new URL(window.location.href);
+  if(url.searchParams.has('p')){
+    url.searchParams.delete('p');
+    history.replaceState(null,'',url);
+  }
+  const id=url.searchParams.get('s');
   if(!id)return;
   const status=document.getElementById('shareStatus');
   if(!/^[A-Za-z0-9_-]{12}$/.test(id)){
@@ -544,6 +587,7 @@ async function restoreCargoSnapshotFromUrl(){
     const response=await fetch(`/api/cargo-snapshots/${encodeURIComponent(id)}`);
     const snapshot=await response.json();
     if(!response.ok)throw new Error(snapshot.error||'读取失败');
+    restorePalletLink(snapshot);
     applyCargoSnapshot(snapshot);
     window.restoredCargoSnapshot=snapshot;
     window.restoringCargoSnapshot=true;

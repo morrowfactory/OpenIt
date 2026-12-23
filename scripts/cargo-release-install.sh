@@ -8,6 +8,8 @@ umask 077
 ACTION="${1:?action required}"
 RELEASE_SHA="${2:?release SHA required}"
 RUN_KEY="${3:?GitHub run ID and attempt required}"
+SCOPE="${4:-site}"
+[[ "$SCOPE" == site || "$SCOPE" == cargo ]] || exit 2
 [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ && "$RUN_KEY" =~ ^[0-9]+-[0-9]+$ ]] || exit 2
 case "$ACTION" in preflight|apply|rollback|finalize|cleanup|inventory) ;; *) exit 2 ;; esac
 
@@ -21,7 +23,9 @@ PACKAGE="/tmp/openit-$RELEASE_SHA-$RUN_KEY.tar.gz"
 CHECKSUM="$PACKAGE.sha256"
 PM2="$NODE_DIR/pm2"
 export PATH="$NODE_DIR:$PATH"
-MANAGED=(dist scripts cargo package.json pnpm-lock.yaml pnpm-workspace.yaml ecosystem.config.cjs README.md LICENSE DEPLOYMENT.md)
+SITE_UNITS=(dist scripts cargo package.json pnpm-lock.yaml pnpm-workspace.yaml ecosystem.config.cjs README.md LICENSE DEPLOYMENT.md)
+MANAGED=("${SITE_UNITS[@]}")
+if [[ "$SCOPE" == cargo ]]; then MANAGED=(cargo); fi
 [[ -d "$WEB_ROOT" && "$(realpath "$WEB_ROOT")" == "$WEB_ROOT" ]] || { echo 'Unexpected production root' >&2; exit 2; }
 
 validate_archive() {
@@ -35,6 +39,9 @@ validate_archive() {
     [[ -z "$name" ]] && continue
     [[ "$name" != /* && "$name" != *../* && "$name" != '..' ]] || return 1
     top="${name%%/*}"
+    if [[ "$SCOPE" == cargo && "$top" != cargo && "$name" != scripts/ && "$name" != scripts/cargo-release-check.mjs ]]; then
+      echo 'Unexpected non-Cargo file in static release' >&2; return 1
+    fi
     case "$top" in dist|scripts|cargo|patches|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|ecosystem.config.cjs|README.md|LICENSE|DEPLOYMENT.md) ;; *) echo "Unapproved archive member: $top" >&2; return 1 ;; esac
   done < "$archive.entries"
 }
@@ -50,13 +57,20 @@ check_health() {
   return 1
 }
 
-# Inspect only the local application listener. Do not start a new PM2 daemon,
-# dump process arguments/environments or rely on an unrelated healthy socket.
+cargo_revision() {
+  "$NODE_DIR/node" -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1])).releaseSha;if(!/^[a-f0-9]{40}$/.test(s))process.exit(1);console.log(s)' "$WEB_ROOT/cargo/release.json"
+}
+
+# The site marker tracks the server. An independently served Cargo revision
+# must have an accepted static transaction against this server revision.
 preflight() {
-  local current backup
+  local current backup site accepted=no base
+  local -a previous_units
   check_health
-  current="$(cat "$WEB_ROOT/.deploy-sha")"
-  [[ "$current" =~ ^[0-9a-f]{40}$ ]] || return 1
+  site="$(cat "$WEB_ROOT/.deploy-sha")"
+  [[ "$site" =~ ^[0-9a-f]{40}$ ]] || return 1
+  current="$(cargo_revision)"
+  if [[ "$current" == "$site" ]]; then accepted=yes; fi
   python3 - "$WEB_ROOT/cargo" "$current" <<'PYTHON'
 import hashlib, json, re, sys
 from pathlib import Path
@@ -70,15 +84,27 @@ for name, digest in manifest['files'].items():
         sys.exit('Unexpected public asset path')
     if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
         sys.exit('Current manifest hash mismatch')
-print('Current live manifest and release marker match:', sys.argv[2])
+print('Current live Cargo manifest verified:', sys.argv[2])
 PYTHON
   for backup in "$BACKUP_BASE"/*; do
     [[ -d "$backup" && ! -L "$backup" && "${backup##*/}" =~ ^[0-9a-f]{40}-[0-9]+-[0-9]+$ ]] || continue
-    [[ -f "$backup/install-started" && ! -f "$backup/accepted" && ! -f "$backup/restored" && -f "$backup/previous-sha" ]] || continue
-    [[ "$(cat "$backup/previous-sha")" == "$current" ]] || continue
-    (cd "$WEB_ROOT"; find "${MANAGED[@]}" -type f -print0 | sort -z | xargs -0 sha256sum) | cmp - "$backup/code.sha256"
+    [[ -f "$backup/previous-sha" && "$(cat "$backup/previous-sha")" == "$site" ]] || continue
+    if [[ -f "$backup/accepted" ]]; then
+      if [[ "${backup##*/}" == "$current"-* && -f "$backup/cargo-only" ]]; then accepted=yes; fi
+      continue
+    fi
+    [[ -f "$backup/install-started" && ! -f "$backup/restored" ]] || continue
+    base="$site"
+    if [[ -f "$backup/previous-cargo-sha" ]]; then base="$(cat "$backup/previous-cargo-sha")"; fi
+    [[ "$base" == "$current" ]] || continue
+    previous_units=("${SITE_UNITS[@]}")
+    if [[ -f "$backup/cargo-only" ]]; then previous_units=(cargo); fi
+    (cd "$WEB_ROOT"; find "${previous_units[@]}" -type f -print0 | sort -z | xargs -0 sha256sum) | cmp - "$backup/code.sha256"
     echo 'Previous exchange returned all managed code to the recorded hashes.'
   done
+  [[ "$accepted" == yes ]] || { echo 'No accepted Cargo revision for current site' >&2; return 1; }
+  echo "Accepted site: $site, deployment scope: $SCOPE"
+  if [[ "$SCOPE" == cargo ]]; then return 0; fi
   python3 - "$WEB_ROOT" "$NODE_DIR" <<'PYTHON'
 import os, re, subprocess, sys
 from pathlib import Path
@@ -201,8 +227,17 @@ check_expected_patches() {
   # Historical live-only patches are preserved, not installed, swapped or removed.
 }
 
+check_scope() {
+  if [[ "$SCOPE" == cargo ]]; then
+    [[ -f "$BACKUP_DIR/cargo-only" && "$(cat "$BACKUP_DIR/previous-sha")" == "$(cat "$WEB_ROOT/.deploy-sha")" ]]
+  else
+    [[ ! -f "$BACKUP_DIR/cargo-only" ]]
+  fi
+}
+
 rollback() {
   [[ -f "$BACKUP_DIR/install-started" ]] || { echo 'No production exchange started; nothing to restore.'; return 0; }
+  check_scope || return
   if [[ -f "$BACKUP_DIR/restored" ]]; then check_health || return; echo 'This run was already restored.'; return 0; fi
   verify_backup || return
   local current='' previous='' entry operation old_inode new_inode live_inode staged_inode
@@ -213,6 +248,7 @@ rollback() {
   # that completed from a process interrupted immediately before its syscall.
   tac "$BACKUP_DIR/exchanges.log" > "$BACKUP_DIR/rollback-order.log" || return
   while IFS='|' read -r entry operation old_inode new_inode; do
+    [[ "$SCOPE" == site || "$entry" == cargo ]] || return 1
     case "$entry" in dist|scripts|cargo|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|ecosystem.config.cjs|README.md|LICENSE|DEPLOYMENT.md) ;; *) return 1 ;; esac
     [[ ! -L "$WEB_ROOT/$entry" && ! -L "$RELEASE_DIR/$entry" ]] || return 1
     live_inode='-'; staged_inode='-'
@@ -228,10 +264,16 @@ rollback() {
     fi
   done < "$BACKUP_DIR/rollback-order.log"
   (cd "$WEB_ROOT" && sha256sum -c "$BACKUP_DIR/code.sha256" > "$BACKUP_DIR/restore-hashes.log") || return
-  "$PM2" restart openit --update-env || return
-  "$PM2" save || return
+  if [[ "$SCOPE" == site ]]; then
+    "$PM2" restart openit --update-env || return
+    "$PM2" save || return
+  else
+    [[ "$(cargo_revision)" == "$(cat "$BACKUP_DIR/previous-cargo-sha")" ]] || return 1
+  fi
   check_health || return
-  if [[ -f "$BACKUP_DIR/previous-sha" ]]; then
+  if [[ "$SCOPE" == cargo ]]; then
+    echo 'Restored Cargo without changing the site marker or server process.'
+  elif [[ -f "$BACKUP_DIR/previous-sha" ]]; then
     cp "$BACKUP_DIR/previous-sha" "$WEB_ROOT/.deploy-sha.restore-$RUN_KEY" || return
     mv -- "$WEB_ROOT/.deploy-sha.restore-$RUN_KEY" "$WEB_ROOT/.deploy-sha" || return
   elif [[ -f "$WEB_ROOT/.deploy-sha" ]]; then
@@ -251,21 +293,8 @@ apply_finished() {
   exit "$status"
 }
 
-apply_release() {
-  local actual expected checksum_file entry
-  [[ ! -e "$RELEASE_DIR" && ! -e "$BACKUP_DIR" ]] || { echo 'Run directory already exists; use a new GitHub run attempt.' >&2; return 1; }
-  read -r expected checksum_file < "$CHECKSUM"
-  [[ "$expected" =~ ^[0-9a-f]{64}$ && "$checksum_file" == "$(basename "$PACKAGE")" ]] || return 1
-  actual="$(sha256sum "$PACKAGE")"; [[ "${actual%% *}" == "$expected" ]] || return 1
-  validate_archive "$PACKAGE"
-  mkdir -p "$RELEASE_BASE" "$BACKUP_BASE"
-  mkdir "$RELEASE_DIR" "$BACKUP_DIR"
-  tar --no-same-owner --same-permissions -xzf "$PACKAGE" -C "$RELEASE_DIR"
+check_site_dependencies() {
   test -f "$RELEASE_DIR/dist/index.js"
-  cp "$RELEASE_DIR/scripts/cargo-release-check.mjs" "$BACKUP_DIR/cargo-release-check.mjs"
-  "$NODE_DIR/node" "$RELEASE_DIR/scripts/cargo-release-check.mjs" verify-local "$RELEASE_DIR" "$RELEASE_SHA" > "$BACKUP_DIR/release-hashes.json"
-  # Current Cargo release changes no dependency inputs. Preserve healthy installed
-  # dependencies so a code restore never needs a network install to work.
   test -d "$WEB_ROOT/node_modules"
   cmp "$WEB_ROOT/pnpm-lock.yaml" "$RELEASE_DIR/pnpm-lock.yaml"
   cmp "$WEB_ROOT/pnpm-workspace.yaml" "$RELEASE_DIR/pnpm-workspace.yaml"
@@ -277,6 +306,27 @@ const [before, after] = process.argv.slice(2).map(file => JSON.parse(readFileSyn
 for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies', 'pnpm', 'engines', 'packageManager']) assert.deepEqual(after[field], before[field], `Runtime dependency configuration changed: ${field}`);
 for (const hook of ['preinstall', 'install', 'postinstall', 'prepare']) assert.equal(after.scripts?.[hook], before.scripts?.[hook], `Install hook changed: ${hook}`);
 NODE
+}
+
+apply_release() {
+  local actual expected checksum_file entry
+  [[ ! -e "$RELEASE_DIR" && ! -e "$BACKUP_DIR" ]] || { echo 'Run directory already exists; use a new GitHub run attempt.' >&2; return 1; }
+  read -r expected checksum_file < "$CHECKSUM"
+  [[ "$expected" =~ ^[0-9a-f]{64}$ && "$checksum_file" == "$(basename "$PACKAGE")" ]] || return 1
+  actual="$(sha256sum "$PACKAGE")"; [[ "${actual%% *}" == "$expected" ]] || return 1
+  validate_archive "$PACKAGE"
+  mkdir -p "$RELEASE_BASE" "$BACKUP_BASE"
+  mkdir "$RELEASE_DIR" "$BACKUP_DIR"
+  tar --no-same-owner --same-permissions -xzf "$PACKAGE" -C "$RELEASE_DIR"
+  cp "$RELEASE_DIR/scripts/cargo-release-check.mjs" "$BACKUP_DIR/cargo-release-check.mjs"
+  "$NODE_DIR/node" "$RELEASE_DIR/scripts/cargo-release-check.mjs" verify-local "$RELEASE_DIR" "$RELEASE_SHA" > "$BACKUP_DIR/release-hashes.json"
+  if [[ "$SCOPE" == site ]]; then
+    check_site_dependencies
+  else
+    preflight
+    : > "$BACKUP_DIR/cargo-only"
+  fi
+  if [[ -f "$WEB_ROOT/cargo/release.json" ]]; then cargo_revision > "$BACKUP_DIR/previous-cargo-sha"; fi
   local present=()
   for entry in "${MANAGED[@]}"; do
     [[ ! -L "$WEB_ROOT/$entry" ]] || { echo 'Refusing symlinked production code path' >&2; return 1; }
@@ -313,8 +363,10 @@ NODE
     fi
   done
   "$NODE_DIR/node" "$BACKUP_DIR/cargo-release-check.mjs" verify-local "$WEB_ROOT" "$RELEASE_SHA" > "$BACKUP_DIR/installed-hashes.json"
-  "$PM2" restart openit --update-env
-  "$PM2" save
+  if [[ "$SCOPE" == site ]]; then
+    "$PM2" restart openit --update-env
+    "$PM2" save
+  fi
   check_health
   echo 'All code units exchanged and locally healthy. Accepted release marker is not changed yet.'
 }
@@ -324,7 +376,10 @@ cleanup_accepted_releases() {
   local records="$BACKUP_DIR/accepted-retention.list" sorted="$BACKUP_DIR/accepted-retention.sorted"
   [[ -f "$BACKUP_DIR/accepted" && ! -L "$BACKUP_DIR/accepted" ]] || { echo 'Current release is not accepted; refusing cleanup.' >&2; return 1; }
   [[ -f "$WEB_ROOT/.deploy-sha" && ! -L "$WEB_ROOT/.deploy-sha" ]] || return 1
+  check_scope
   current="$(cat "$WEB_ROOT/.deploy-sha")"
+  local site="$current"
+  if [[ "$SCOPE" == cargo ]]; then current="$(cargo_revision)"; fi
   [[ "$current" == "$RELEASE_SHA" ]] || { echo 'Accepted marker no longer matches this release; refusing cleanup.' >&2; return 1; }
   : > "$records"
   for backup in "$BACKUP_BASE"/*; do
@@ -333,6 +388,8 @@ cleanup_accepted_releases() {
     [[ "$name" =~ ^[0-9a-f]{40}-[0-9]+-[0-9]+$ ]] || continue
     [[ -f "$backup/accepted" && ! -L "$backup/accepted" ]] || continue
     timestamp="$(stat -c %Y "$backup/accepted")"
+    # A static deployment must not age the running server out of retention.
+    if [[ "$SCOPE" == cargo && "$name" == "$site"-* && ! -f "$backup/cargo-only" ]]; then timestamp=99999999998; fi
     if [[ "$name" == "$RELEASE_SHA-$RUN_KEY" ]]; then timestamp=99999999999; fi
     printf '%s|%s\n' "$timestamp" "$name" >> "$records"
   done
@@ -383,11 +440,17 @@ case "$ACTION" in
   finalize)
     test -f "$BACKUP_DIR/install-started"
     test ! -f "$BACKUP_DIR/restored"
+    check_scope
     "$NODE_DIR/node" "$BACKUP_DIR/cargo-release-check.mjs" verify-local "$WEB_ROOT" "$RELEASE_SHA" > "$BACKUP_DIR/final-hashes.json"
     check_health
-    printf '%s\n' "$RELEASE_SHA" > "$WEB_ROOT/.deploy-sha.pending-$RUN_KEY"
-    mv -- "$WEB_ROOT/.deploy-sha.pending-$RUN_KEY" "$WEB_ROOT/.deploy-sha"
-    test "$(cat "$WEB_ROOT/.deploy-sha")" = "$RELEASE_SHA"
+    if [[ "$SCOPE" == site ]]; then
+      printf '%s\n' "$RELEASE_SHA" > "$WEB_ROOT/.deploy-sha.pending-$RUN_KEY"
+      mv -- "$WEB_ROOT/.deploy-sha.pending-$RUN_KEY" "$WEB_ROOT/.deploy-sha"
+      test "$(cat "$WEB_ROOT/.deploy-sha")" = "$RELEASE_SHA"
+    else
+      test "$(cargo_revision)" = "$RELEASE_SHA"
+      echo 'Cargo-only release verified. Server files, process and site marker unchanged.'
+    fi
     date -u +%FT%TZ > "$BACKUP_DIR/accepted"
     printf 'Accepted deployed SHA: %s\n' "$RELEASE_SHA"
     ;;
