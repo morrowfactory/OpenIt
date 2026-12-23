@@ -1,9 +1,13 @@
+import { palletBatches } from './export.js?v=pallet-3';
+
 const types = {
   roof: ['超出限高', '#8053d7', '超过当前含托限高或柜门净高。提高限高或叠托前，需复核整托尺寸与承重。'],
   floor: ['托间及柜边', '#d28113', '这部分在落地托盘之外，包含托间净距和柜边余宽。新增整托需同时满足净距和进叉要求。'],
   door: ['柜门余段', '#008c9d', '最后一托至柜门的连续空段。补装需核对托盘尺寸、净距、库存和载重。'],
   top: ['箱顶余高', '#d84e7a', '从箱顶到本托可用上限的余高。加箱还要满足底面完整支撑、层数和承重限制。'],
   edge: ['托面空隙', '#4974d8', '托面上未被箱底覆盖的部分，包含留边和零散余隙。补装需在同一托内满足尺寸和留边。'],
+  supplement: ['整托限高上方余隙', '#117693', '扣除已补装箱后的整托限高上方空间。补箱还须满足支撑、层数、承重和操作净空要求。'],
+  reserve: ['柜顶预留', '#8053d7', '为柜内补装保留的顶部净空，不能计作可补装空间。'],
 };
 const EPS = 1e-6;
 const mm = value => +value.toFixed(3);
@@ -39,23 +43,22 @@ export function measurePalletSpace(input, result, onlyContainer = null) {
   if (input?.mode !== 'pallet' || !result?.audit?.valid || !result.operations?.valid || !result.loadingSteps?.length) return;
   const { container: c, pallet: p } = input;
   const decks = new Map(result.palletPlacements.map(d => [d.id, d]));
-  const cabinets = new Map(), regions = [], volumes = Object.fromEntries(Object.keys(types).map(k => [k, 0]));
+  const cabinets = palletBatches(result), regions = [], volumes = Object.fromEntries(Object.keys(types).map(k => [k, 0]));
+  const topOff = p.topOff?.enabled;
   const count = onlyContainer == null ? c.quantity ?? 1 : 1;
   const cabinetArea = c.l * c.w * count, cabinetVolume = cabinetArea * c.h;
-  let cargo = 0, planned = 0, boards = 0, floorArea = 0, firstArea = 0, deckArea = 0, capacity = 0;
-  for (const step of result.loadingSteps) {
-    if (onlyContainer != null && step.containerIndex !== onlyContainer) continue;
-    if (!cabinets.has(step.containerIndex)) cabinets.set(step.containerIndex, []);
-    cabinets.get(step.containerIndex).push(decks.get(step.palletId));
-  }
-  const sequence = new Map(result.loadingSteps.map(s => [s.palletId, s]));
-  for (const [containerIndex, list] of cabinets) {
+  let baseCargo = 0, topOffCargo = 0, baseCount = 0, topOffCount = 0, planned = 0;
+  let boards = 0, floorArea = 0, firstArea = 0, deckArea = 0, capacity = 0;
+  if (onlyContainer != null) for (const ci of cabinets.keys()) if (ci !== onlyContainer) cabinets.delete(ci);
+  for (const [containerIndex, batches] of cabinets) {
+    const list = batches.map(s => decks.get(s.palletId));
+    const sequence = new Map(batches.map(s => [s.palletId, s]));
     function add(kind, rect, z, limit, d) {
       const { x, y, l, w } = rect, h = limit - z;
       if (Math.min(l, w, h) <= EPS) return;
       volumes[kind] += l * w * h;
       const [title, color, note] = types[kind];
-      const step = d ? ' · 第 ' + sequence.get(d.id).sequence + ' 托' : '';
+      const step = d ? ' · 第 ' + sequence.get(d.id).palletNumber + ' 托' : '';
       const label = `柜 ${containerIndex + 1}${step} · ${title}`;
       const detail = `${mm(l)} × ${mm(w)} × ${mm(h)} mm。 ${note}`;
       regions.push({ kind, label, color, detail, containerIndex, x, y, z, l, w, h });
@@ -76,19 +79,35 @@ export function measurePalletSpace(input, result, onlyContainer = null) {
       deckArea += a;
       boards += a * d.heightMm;
       capacity += a * (limit - base);
-      if (!upper) add('roof', footprint(d), limit, c.h, d);
-      const blocks = sequence.get(d.id).placementIndices.map(i => {
+      const batch = sequence.get(d.id);
+      const extra = batch.topOffSteps.flatMap(s => s.placementIndices);
+      baseCount += batch.placementIndices.length;
+      topOffCount += extra.length;
+      const blocks = [...batch.placementIndices, ...extra].map((i, j) => {
         const b = result.placements[i], o = b.orientation, product = input.products[b.productIndex];
-        cargo += product.originalVolumeMm3 ?? product.l * product.w * product.h;
+        const volume = product.originalVolumeMm3 ?? product.l * product.w * product.h;
+        if (j < batch.placementIndices.length) baseCargo += volume;
+        else topOffCargo += volume;
         planned += o.lengthMm * o.widthMm * o.heightMm;
         if (Math.abs(b.z - base) < EPS) firstArea += o.lengthMm * o.widthMm;
         return { x: b.x, y: b.y, l: o.lengthMm, w: o.widthMm, top: b.z + o.heightMm };
       });
-      surfaces(footprint(d), blocks, base, (r, z) => add(z === base ? 'edge' : 'top', r, z, limit, d));
+      if (!upper && !topOff) add('roof', footprint(d), limit, c.h, d);
+      surfaces(footprint(d), blocks, base, (r, z) => {
+        if (!topOff || upper) return add(z === base ? 'edge' : 'top', r, z, limit, d);
+        // A carton placed inside the container may straddle the original pallet limit.
+        // Split only air above the final surface, never the occupied carton.
+        const ceiling = c.h - (p.topOff.clearanceMm ?? 0);
+        add(z === base ? 'edge' : 'top', r, z, Math.min(limit, ceiling), d);
+        add('supplement', r, Math.max(z, limit), ceiling, d);
+        add('reserve', r, Math.max(z, ceiling), c.h, d);
+      });
     }
   }
   const unused = (count - cabinets.size) * c.l * c.w * c.h;
+  const cargo = baseCargo + topOffCargo;
   return { cabinetArea, cabinetVolume, floorArea, firstArea, deckArea, capacity, cargo,
+    baseCargo, topOffCargo, baseCount, topOffCount,
     boards, tolerance: Math.max(0, planned - cargo), unused, volumes, regions };
 }
 
@@ -126,6 +145,7 @@ export function renderPalletSpace(host, input, result) {
       <button type="button" class="ghost" aria-pressed="false">显示未用空间</button>
     </header>
     <div class="ps-metrics"></div>
+    <div class="ps-split" hidden></div>
     <section aria-label="按类别查看未用空间"></section>
     <div role="status"></div>
     <details><summary></summary>
@@ -155,8 +175,13 @@ export function renderPalletSpace(host, input, result) {
   function describe() {
     host.querySelector('.ps-metrics').innerHTML = metric('柜底覆盖', data.floorArea, data.cabinetArea, 1e6)
       + metric('托面首层利用', data.firstArea, data.deckArea, 1e6)
-      + metric('限高内体积利用', data.cargo, data.capacity, 1e9)
+      + metric(input.pallet.topOff?.enabled ? '整托限高内利用' : '限高内体积利用', data.baseCargo, data.capacity, 1e9)
       + metric('原箱占整柜', data.cargo, data.cabinetVolume, 1e9);
+    if (input.pallet.topOff?.enabled) {
+      const split = host.querySelector('.ps-split');
+      split.hidden = false;
+      split.textContent = `整托 ${data.baseCount} 箱（${cubic(data.baseCargo)}）+ 柜内补装 ${data.topOffCount} 箱（${cubic(data.topOffCargo)}）= ${data.baseCount + data.topOffCount} 箱（${cubic(data.cargo)}）。整托限高内利用只计进柜前货箱。`;
+    }
     categories.innerHTML = Object.entries(types).filter(([k]) => data.volumes[k] > 0)
       .map(([k, [name, color]]) => `<button type="button" class="ghost" data-kind="${k}"><i style="background:${color}"></i>${name} ${cubic(data.volumes[k])}</button>`).join('');
     const summary = ['计算口径', '板厚占用 ' + cubic(data.boards)];

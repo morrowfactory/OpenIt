@@ -66,6 +66,16 @@
 }
 #palletHint{line-height:1.55;margin-top:6px}
 #palletHint.active{color:var(--blue)}
+#topOffPanel{margin-top:10px;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:13px}
+#topOffPanel label:has(input[type=checkbox]){display:flex;align-items:center;gap:6px;cursor:pointer}
+#topOffPanel input[type=checkbox]{accent-color:var(--blue);width:16px;height:16px;margin:0}
+#topOffPanel .dims{margin:10px 0}
+#topOffPanel .sub{line-height:1.6}
+#topOffPanel summary{cursor:pointer;color:var(--blue)}
+#topOffMixedLabel{font-size:12px;min-height:36px}
+#topOffProducts{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,auto);gap:8px 12px;align-items:center;max-height:230px;overflow:auto;font-size:12px;margin-top:10px;overflow-wrap:anywhere}
+#topOffProducts input{justify-self:center}
+#topOffHint.conflict{color:var(--red)}
 #palletFields select:disabled{background:var(--bg);color:var(--muted)}
 .pallet-stock{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pallet-stock .ghost{font-size:12px;padding:6px 10px;color:var(--blue)}
@@ -115,9 +125,25 @@
     <div class="field"><label for="palletForkEntry">进叉方向</label><select id="palletForkEntry"><option value="both">长短边均可</option><option value="short">从短边进叉</option><option value="long">从长边进叉</option></select></div>
     <div class="field"><label for="palletConservative">现场保守模式</label><select id="palletConservative"><option value="false">关闭 · 按原设置</option><option value="true">开启 · 正放留边</option></select></div>
     <div class="field"><label for="palletAllowStack">整托叠放</label><select id="palletAllowStack"><option value="false">禁止叠托</option><option value="true">允许两层叠托</option></select></div>
-    <div class="field"><label for="palletMaxTopKg">整托顶部承重（kg）</label><input id="palletMaxTopKg" type="number" min="0" max="100000" step="any" placeholder="叠托时需填写"></div>
+    <div class="field"><label for="palletMaxTopKg">整托顶部承重（kg）</label><input id="palletMaxTopKg" type="number" min="0" max="100000" step="any" placeholder="叠托必填，补装选填"></div>
   </div>
   <div class="sub" id="palletHint" role="status"></div>
+  <div id="topOffPanel">
+    <label><input id="topOffEnabled" type="checkbox"><strong>整托就位后，在柜内顶部补装散箱</strong></label>
+    <div id="topOffFields" hidden>
+      <div class="dims">
+        <div class="field"><label for="topOffClearanceMm">柜顶预留（mm）</label><input id="topOffClearanceMm" type="number" value="200" min="0" max="5000"></div>
+        <div class="field"><label for="topOffMaxBoxKg">补箱单重上限（kg）</label><input id="topOffMaxBoxKg" type="number" value="10" min="0" max="100000" step="any"></div>
+        <div class="field"><label for="topOffMaxLayers">补装层数上限（0 自动）</label><input id="topOffMaxLayers" type="number" value="0" min="0" max="99"></div>
+        <label id="topOffMixedLabel"><input id="topOffMixed" type="checkbox" checked>允许同组不同款补装</label>
+      </div>
+      <details id="topOffPermissions" open><summary>按产品设置补装和承托权限</summary>
+        <div id="topOffProducts"></div>
+      </details>
+      <div class="sub" id="topOffHint" role="status"></div>
+      <div class="sub">含托限高只用于整托进柜。补箱取自剩余订单，须由同一托上的货物完整支撑。整托顶部承重限制本托补箱总重，未填的承重及实际操作空间须现场核实。</div>
+    </div>
+  </div>
 </div>
 <div class="field"><label for="optimizationGoal">优化目标</label><select id="optimizationGoal"></select></div>
 <div class="field"><label for="simulationTimeLimit">模拟计算时限</label><select id="simulationTimeLimit"><option value="fast">快速 · 5 秒</option><option value="balanced" selected>平衡 · 30 秒</option><option value="deep">深度 · 2 分钟</option></select></div>
@@ -137,7 +163,7 @@
 <div class="card"><div class="cardhead"><div><h2>方案预览</h2><div class="sub" id="resultSub">等待计算</div></div><div style="display:flex;gap:8px;align-items:center"><span class="simtag">独立校验 / Three.js WebGL</span><button class="ghost" id="exportBtn">导出清单</button></div></div><div class="metrics"><div class="metric"><span>已装 / 总数</span><strong id="loadedMetric">—</strong></div><div class="metric"><span>体积利用率</span><strong id="volumeMetric">—</strong></div><div class="metric"><span>重量利用率</span><strong id="weightMetric">—</strong></div><div class="metric"><span>使用柜数</span><strong id="containerMetric">—</strong></div></div><div id="planDiagnostics" class="plan-diagnostics"><span class="diagnostic-chip">计算后显示每柜重心与门口空余</span></div><div class="orientation-summary"><span class="head">虚拟车头：里面 / 先装</span><b>装载方向：柜门 → 柜头</b><span class="door">双开柜门：装卸口 / 后装</span></div><div class="viewer"><div class="toolbar"><div class="pills"><button class="active" data-view="3d">3D 视图</button><button data-view="top">俯视图</button><button data-view="side">侧视图</button></div><div class="viewinfo">拖动视角 · 滚轮缩放</div></div><div id="empty" class="empty"><div><strong>还没有计算结果</strong>点击“生成装柜方案”查看三维布局</div></div><div id="scene" class="scene hidden"><div id="containers"></div></div><div id="renderStatus" class="render-status hidden"></div><div id="dimensionNote" class="dimension-note hidden"></div></div><div class="legend" id="legend"></div></div>
 </section>
 </div></main></div>
-<script src="/cargo/assets/index-D5jndoPs.js?v=pallet-2"></script>
+<script src="/cargo/assets/index-D5jndoPs.js?v=pallet-3"></script>
 <script>
 const cargoPanelLimits={left:620,right:560,splitter:14,defaultRatio:.56,breakpoint:1180};
 function clampCargoPanelLeft(totalWidth,requestedLeft){const maxLeft=totalWidth-cargoPanelLimits.right-cargoPanelLimits.splitter;return Math.min(maxLeft,Math.max(cargoPanelLimits.left,requestedLeft))}
@@ -155,10 +181,22 @@ window.addEventListener('pointerup',finishCargoPanelResize);window.addEventListe
 workspaceSplitter.addEventListener('dblclick',()=>setCargoPanelLeft(workspace.clientWidth*cargoPanelLimits.defaultRatio));
 workspaceSplitter.addEventListener('keydown',event=>{if(!workspace.classList.contains('is-resizable'))return;const current=parseFloat(getComputedStyle(workspace).getPropertyValue('--cargo-left-pane'))||workspace.clientWidth*cargoPanelLimits.defaultRatio;if(event.key==='ArrowLeft'||event.key==='ArrowRight'){setCargoPanelLeft(current+(event.key==='ArrowLeft'?-24:24));event.preventDefault()}else if(event.key==='Home'){setCargoPanelLeft(cargoPanelLimits.left);event.preventDefault()}else if(event.key==='End'){setCargoPanelLeft(workspace.clientWidth-cargoPanelLimits.right-cargoPanelLimits.splitter);event.preventDefault()}});
 new ResizeObserver(()=>requestAnimationFrame(refreshCargoPanelLayout)).observe(workspace);window.addEventListener('resize',refreshCargoPanelLayout);refreshCargoPanelLayout();
-const colors=['#3478d4','#19a17a','#e18b32','#8c65d3','#d95769','#3aa6b9'];let mode='loose';const defaultSafety={group:1,stackable:true,maxLayers:99,maxTopKg:null};let products=[{name:'A款收纳箱',sku:'BX-1001',l:520,w:380,h:310,q:420,kg:8.5,rotate:true,side:true,color:colors[0],...defaultSafety},{name:'B款折叠椅',sku:'CH-2040',l:920,w:480,h:180,q:160,kg:6.2,rotate:true,side:true,color:colors[1],...defaultSafety},{name:'C款边柜',sku:'CB-3012',l:680,w:420,h:760,q:96,kg:22,rotate:true,side:false,color:colors[2],...defaultSafety}];
+const colors=['#3478d4','#19a17a','#e18b32','#8c65d3','#d95769','#3aa6b9'];let mode='loose';const defaultSafety={group:1,stackable:true,maxLayers:99,maxTopKg:null,canTopOff:true,canSupportTopOff:true};let products=[{name:'A款收纳箱',sku:'BX-1001',l:520,w:380,h:310,q:420,kg:8.5,rotate:true,side:true,color:colors[0],...defaultSafety},{name:'B款折叠椅',sku:'CH-2040',l:920,w:480,h:180,q:160,kg:6.2,rotate:true,side:true,color:colors[1],...defaultSafety},{name:'C款边柜',sku:'CB-3012',l:680,w:420,h:760,q:96,kg:22,rotate:true,side:false,color:colors[2],...defaultSafety}];
 const body=document.getElementById('productBody');
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))}
-function renderProducts(){body.innerHTML=products.map((p,i)=>`<tr><td><div class="sku"><i class="swatch" style="background:${p.color}"></i><div><div class="name">${escapeHtml(p.name)}</div><div class="code">${escapeHtml(p.sku)} · 组 ${p.group}</div></div></div></td><td><input data-i="${i}" data-k="l" type="number" value="${p.l}" min="1"></td><td><input data-i="${i}" data-k="w" type="number" value="${p.w}" min="1"></td><td><input data-i="${i}" data-k="h" type="number" value="${p.h}" min="1"></td><td><input class="qty" data-i="${i}" data-k="q" type="number" value="${p.q}" min="1"></td><td><input data-i="${i}" data-k="kg" type="number" value="${p.kg}" min="0.001" step="0.1"></td><td><input data-i="${i}" data-k="rotate" type="checkbox" ${p.rotate?'checked':''}></td><td><input data-i="${i}" data-k="side" type="checkbox" ${p.side?'checked':''}></td><td><input data-i="${i}" data-k="group" type="number" value="${p.group}" min="1" max="99"></td><td><input data-i="${i}" data-k="stackable" type="checkbox" ${p.stackable?'checked':''}></td><td><input data-i="${i}" data-k="maxLayers" type="number" value="${p.maxLayers}" min="1" max="99"></td><td><input data-i="${i}" data-k="maxTopKg" type="number" value="${p.maxTopKg??''}" placeholder="未填写" min="0" max="100000" step="0.1"></td><td><button class="remove" data-remove="${i}" aria-label="删除 ${escapeHtml(p.sku)}">×</button></td></tr>`).join('');}
+function renderProducts(){renderTopOffProducts();body.innerHTML=products.map((p,i)=>`<tr><td><div class="sku"><i class="swatch" style="background:${p.color}"></i><div><div class="name">${escapeHtml(p.name)}</div><div class="code">${escapeHtml(p.sku)} · 组 ${p.group}</div></div></div></td><td><input data-i="${i}" data-k="l" type="number" value="${p.l}" min="1"></td><td><input data-i="${i}" data-k="w" type="number" value="${p.w}" min="1"></td><td><input data-i="${i}" data-k="h" type="number" value="${p.h}" min="1"></td><td><input class="qty" data-i="${i}" data-k="q" type="number" value="${p.q}" min="1"></td><td><input data-i="${i}" data-k="kg" type="number" value="${p.kg}" min="0.001" step="0.1"></td><td><input data-i="${i}" data-k="rotate" type="checkbox" ${p.rotate?'checked':''}></td><td><input data-i="${i}" data-k="side" type="checkbox" ${p.side?'checked':''}></td><td><input data-i="${i}" data-k="group" type="number" value="${p.group}" min="1" max="99"></td><td><input data-i="${i}" data-k="stackable" type="checkbox" ${p.stackable?'checked':''}></td><td><input data-i="${i}" data-k="maxLayers" type="number" value="${p.maxLayers}" min="1" max="99"></td><td><input data-i="${i}" data-k="maxTopKg" type="number" value="${p.maxTopKg??''}" placeholder="未填写" min="0" max="100000" step="0.1"></td><td><button class="remove" data-remove="${i}" aria-label="删除 ${escapeHtml(p.sku)}">×</button></td></tr>`).join('');}
+function renderTopOffProducts(){
+  const host=document.getElementById('topOffProducts');
+  host.innerHTML='<b>产品</b><b>可补装</b><b>可承托</b>'+products.map((p,i)=>{
+    const label=escapeHtml(p.name+' · '+p.sku);
+    const check=(key,action)=>`<input id="${key}${i}" type="checkbox" data-i="${i}" data-key="${key}" aria-label="${label} ${action}" ${p[key]!==false?'checked':''}>`;
+    return `<span>${label}</span>${check('canTopOff','可补装')}${check('canSupportTopOff','可承托')}`;
+  }).join('');
+}
+document.getElementById('topOffProducts').addEventListener('input',e=>{
+  const {i,key}=e.target.dataset;
+  if(products[i]&&(key==='canTopOff'||key==='canSupportTopOff'))products[i][key]=e.target.checked;
+});
 function isProductCheckbox(key){return key==='rotate'||key==='side'||key==='stackable'}
 function syncProductsFromForm(){body.querySelectorAll('input[data-i][data-k]').forEach(input=>{let i=+input.dataset.i,k=input.dataset.k;if(products[i]&&k)products[i][k]=isProductCheckbox(k)?input.checked:k==='maxTopKg'&&input.value===''?null:+input.value})}
 renderProducts();body.addEventListener('change',e=>{let i=+e.target.dataset.i,k=e.target.dataset.k;if(k&&products[i]){products[i][k]=isProductCheckbox(k)?e.target.checked:k==='maxTopKg'&&e.target.value===''?null:+e.target.value;if(k==='group')renderProducts()}});body.addEventListener('click',e=>{if(e.target.dataset.remove!==undefined){products.splice(+e.target.dataset.remove,1);renderProducts()}});
@@ -276,9 +314,28 @@ function palletStockError(p){
     seen.add(key);
   }
 }
+function topOffError(t,capacity,allowStack){
+  if(allowStack)return '整托叠放与顶部补装不能同时开启。请关闭叠托或顶部补装。';
+  if(!Number.isInteger(t.clearanceMm)||t.clearanceMm<0||t.clearanceMm>5000||!capacity||t.clearanceMm>=capacity.h)
+    return '柜顶预留须为 0–5000 的整数毫米，且小于柜内高度。';
+  if(!Number.isFinite(t.maxBoxKg)||t.maxBoxKg<=0||t.maxBoxKg>100000)return '补箱单重上限须大于 0 且不超过 100000 kg。';
+  if(!Number.isInteger(t.maxLayers)||t.maxLayers<0||t.maxLayers>99)return '补装层数须为 0–99 的整数，0 表示自动。';
+}
+function topOffFromForm(){
+  if(mode!=='pallet'||!document.getElementById('topOffEnabled').checked)return;
+  const topOff={
+    enabled:true,clearanceMm:optionalLimit('topOffClearanceMm',0,5000),
+    maxBoxKg:optionalLimit('topOffMaxBoxKg',0,100000),maxLayers:optionalLimit('topOffMaxLayers',0,99),
+    mixed:document.getElementById('topOffMixed').checked
+  };
+  const error=topOffError(topOff,capacities[document.getElementById('container').value],document.getElementById('palletAllowStack').value==='true');
+  if(error)throw new Error(error);
+  return topOff;
+}
 function palletSafetyFromForm(){
   const heightMm=optionalLimit('palletThickness',1,2000);
   if(heightMm===null)throw new Error('请填写托盘底板厚度。');
+  const topOff=topOffFromForm();
   const alternatives=[];
   if(mode==='pallet'){
     for(const id of ['palletAlt1','palletAlt2']){
@@ -291,6 +348,7 @@ function palletSafetyFromForm(){
   }
   return {
     ...(alternatives.length?{alternatives}:{}),
+    ...(topOff?{topOff}:{}),
     heightMm,emptyWeightKg:optionalLimit('palletEmptyKg',0,100000),maxLoadKg:optionalLimit('palletMaxLoadKg',1,100000),
     edgeMm:optionalLimit('palletEdgeMm',0,10000)??0,
     toleranceMm:optionalLimit('palletToleranceMm',0,10000)??0,
@@ -345,6 +403,31 @@ function acceptCargoResult(input,solverResult){
   window.latestCargoAudit={solverVersion:solverResult.solverVersion,...(solverResult.layoutFingerprint?{layoutFingerprint:solverResult.layoutFingerprint}:{}),...(solverResult.search?{search:{...solverResult.search}}:{}),loadedByProduct:[...solverResult.loadedByProduct],warnings:[...(solverResult.warnings||[])],metrics:{volumeRatio:solverResult.metrics.volumeRatio,weightRatio:solverResult.metrics.weightRatio,containersUsed:solverResult.metrics.containersUsed,maxInternalGapMm:solverResult.metrics.maxInternalGapMm||0,minimumSupportRatio:solverResult.metrics.minimumSupportRatio??0,containerDiagnostics:(solverResult.metrics.containerDiagnostics||[]).map(({containerIndex,loadedWeightG,longitudinalCenterOffsetMm,lateralCenterOffsetMm,continuousDoorFreeMm,occupiedLengthMm})=>({containerIndex,loadedWeightG,longitudinalCenterOffsetMm,lateralCenterOffsetMm,continuousDoorFreeMm,occupiedLengthMm}))}};
   window.latestCargoResult=solverResult;window.latestCargoInput=input;
   renderResult(rows,loaded,all,solverResult.metrics.volumeRatio*100,solverResult.metrics.weightRatio*100,cq,type,plan,solverResult);
+  if(input.pallet?.topOff?.enabled){
+    const {preloadedCount,topOffCount,topOffByProduct}=solverResult.metrics;
+    const heights=solverResult.palletPlacements.map(d=>d.totalHeightMm);
+    const highest=solverResult.placements.reduce((z,b)=>Math.max(z,b.z+b.orientation.heightMm),0);
+    const sub=document.getElementById('resultSub');
+    sub.textContent='规划试算 · '+solverResult.palletsUsed+' 托 · 整托 '+preloadedCount+' 箱 + 柜内补装 '+topOffCount+' 箱 · '+solverResult.solverVersion;
+    if(loaded){
+      const chip=document.createElement('span');
+      chip.className='diagnostic-chip';
+      chip.textContent='进柜最高 '+Math.max(...heights)+' mm · 最终最高 '+highest+' mm · 顶空 '+(input.container.h-highest)+' mm';
+      document.getElementById('planDiagnostics').append(chip);
+    }
+    const legend=document.getElementById('legend');
+    if(topOffCount){
+      const mark=document.createElement('strong');
+      mark.textContent='金色轮廓 · 补装 '+topOffCount+' 箱';
+      legend.prepend(mark);
+      document.querySelectorAll('#resultList .resultrow:not(.head)').forEach((row,i)=>{
+        const split=document.createElement('small');
+        split.style.display='block';
+        split.textContent='整托 '+(rows[i].loaded-topOffByProduct[i])+' · 补装 '+topOffByProduct[i];
+        row.firstElementChild.append(split);
+      });
+    }
+  }
   showLoadingSteps(input,solverResult);
 }
 let activeCargoRun=null,cargoRunGeneration=0;
@@ -360,7 +443,13 @@ function updateSearchModeHint(){
   document.getElementById('palletGoalHint').textContent=palletGoalHints[goalField.value];
   const conservative=document.getElementById('palletConservative').value==='true';
   const stack=document.getElementById('palletAllowStack'),hint=document.getElementById('palletHint');
-  stack.disabled=conservative;
+  const enabled=document.getElementById('topOffEnabled').checked;
+  if(enabled&&goalField.value==='complete-order')document.getElementById('palletGoalHint').textContent='优先用较少货柜装完订单。装不完时尽量覆盖各款，再优先装入更多实货体积。';
+  document.getElementById('topOffFields').hidden=!enabled;
+  const conflict=enabled&&stack.value==='true',note=document.getElementById('topOffHint');
+  note.classList.toggle('conflict',conflict);
+  note.textContent=conflict?'整托叠放与顶部补装不能同时开启，请关闭其中一项。':'补装受每款堆叠层数及顶载限制。';
+  stack.disabled=conservative&&!conflict;
   stack.options[1].text=conservative?'保守模式禁止叠托':'允许两层叠托';
   hint.classList.toggle('active',conservative);
   hint.textContent=conservative
@@ -390,7 +479,7 @@ async function solve(){
   try{
     const input=cargoInputFromForm(),snapshot=cargoSnapshotFromForm();
     snapshot.result=null;
-    const {runCargoPlan}=await import('./solver/client.js?v=pallet-2');
+    const {runCargoPlan}=await import('./solver/client.js?v=pallet-3');
     if(generation!==cargoRunGeneration)return;
     activeCargoRun=runCargoPlan(input,{onProgress:progress=>{
       if(generation!==cargoRunGeneration)return;
@@ -404,7 +493,7 @@ async function solve(){
     solveProgress.textContent=(labels[result.search?.stopReason]||'计算完成')+' · '+(result.search?.attempts??0)+' 次试算';
     if(mode==='pallet'&&result.search){
       const strategy=result.search.strategy;
-      const name=({'pallet-joint':'多柜联合重排','pallet-stack':'整托叠放','pallet-grid':'规则排列',baseline:'原始排法','empty-after-rejection':'无有效排法'})[strategy]
+      const name=({'pallet-topoff':'整托就位后补箱','pallet-topoff-joint':'组托与补箱联合优化','pallet-joint':'多柜联合重排','pallet-stack':'整托叠放','pallet-grid':'规则排列',baseline:'原始排法','empty-after-rejection':'无有效排法'})[strategy]
         ??cargoGoals.pallet[strategy?.replace(/^pallet-/,'')]??strategy;
       solveProgress.textContent+=' · '+result.search.validCandidates+' 个方案通过校验 · 采用'+name;
     }
@@ -452,7 +541,7 @@ let selectGuide,clearSpace,clearComparisons;
 async function showPalletTools(input,result){
   if(input.mode!=='pallet')return;
   try{
-    const {renderPalletSpace}=await import('./solver/pallet-space.js?v=pallet-2');
+    const {renderPalletSpace}=await import('./solver/pallet-space.js?v=pallet-3');
     if(window.latestCargoResult!==result)return;
     clearSpace=renderPalletSpace(spaceHost,input,result);
   }catch(error){
@@ -460,7 +549,7 @@ async function showPalletTools(input,result){
   }
   if(result.search?.stopReason==='cancelled')return;
   try{
-    const {renderComparisons}=await import('./solver/pallet-insights.js?v=pallet-2');
+    const {renderComparisons}=await import('./solver/pallet-insights.js?v=pallet-3');
     if(window.latestCargoResult!==result)return;
     clearComparisons=renderComparisons(comparisonHost,input,result,cargoGoals.pallet,({goal,conservative,height})=>{
       if(window.latestCargoResult!==result||activeCargoRun)return;
@@ -500,7 +589,7 @@ document.getElementById('scene').addEventListener('palletpick',e=>{
   window.cargoViewer.highlightPallet(e.detail);
 });
 async function showLoadingSteps(input,result){
-  const {sceneAtLoadingStep}=await import('./solver/export.js?v=20260922-5');
+  const {sceneAtLoadingStep,topOffNotice}=await import('./solver/export.js?v=pallet-3');
   if(window.latestCargoResult!==result)return;
   const steps=result.loadingSteps||[];
   let partial=false;
@@ -509,11 +598,30 @@ async function showLoadingSteps(input,result){
   const containers=[...new Set(steps.map(step=>step.containerIndex))];
   stepPanel.innerHTML='<strong>装载步骤</strong> <select id="stepContainer" aria-label="选择装载步骤货柜">'+containers.map(ci=>'<option value="'+ci+'">柜 '+(ci+1)+'</option>').join('')+'</select> <button class="ghost" id="showFullPlan">显示完整方案</button><div id="stepDescription" style="margin:8px 0"></div><input id="stepRange" type="range" min="0" style="width:100%" aria-label="已装入步骤数"><div class="sub">按每柜步骤装入，卸货按逆序。托盘按整托移动；叉车、绑扎、转向空间仍需现场复核。</div>';
   const select=document.getElementById('stepContainer'),range=document.getElementById('stepRange'),description=document.getElementById('stepDescription');
+  const topOff=result.metrics.topOffCount;
+  if(input.pallet?.topOff?.enabled)stepPanel.querySelector('.sub').textContent=topOffNotice;
+  if(topOff){
+    const baseView=document.createElement('button');
+    baseView.type='button';baseView.id='showPalletBase';baseView.className='ghost';baseView.textContent='只看进柜整托';
+    document.getElementById('showFullPlan').after(' ',baseView);
+    baseView.onclick=()=>{
+      partial=true;
+      window.cargoViewer.render({container:input.container,containerCount:Math.max(1,result.metrics.containersUsed),products:input.products,plan:{placements:[],pallets:[]},sceneItems:result.sceneItems.filter(item=>!item.topOff)});
+      description.textContent='整托对照图 · 全部货柜仅显示进柜时的货物，补装箱已隐藏。';
+      document.getElementById('renderStatus').textContent='整托 '+result.metrics.preloadedCount+' 箱 · 隐藏补装 '+topOff+' 箱';
+    };
+  }
   function update(render){
     const ci=Number(select.value),list=steps.filter(step=>step.containerIndex===ci),n=Number(range.value);
     range.max=String(list.length);
     const step=list[n-1];
-    description.textContent=step?'第 '+n+' / '+list.length+' 步 · '+(step.kind==='pallet'?'整托 '+step.cartonCount+' 箱':input.products[step.productIndex].sku)+' · 坐标 ('+step.x+', '+step.y+', '+step.z+') mm':'尚未装入此柜';
+    const palletNumber=list.slice(0,n).filter(s=>s.kind==='pallet').length;
+    if(step){
+      const action=step.kind==='pallet'?'第 '+palletNumber+' 托就位 · '+step.cartonCount+' 箱':
+        (step.topOff?'第 '+palletNumber+' 托 · 柜内补装 ':'')+input.products[step.productIndex].sku;
+      description.textContent='第 '+n+' / '+list.length+' 步 · '+action+' · 坐标 ('+step.x+', '+step.y+', '+step.z+') mm'+
+        (step.topOff?' · 搬运时箱底高 '+step.carryZMm+' mm':'');
+    }else description.textContent='尚未装入此柜';
     if(!render)return;
     const shown=list.slice(0,n),sceneItems=sceneAtLoadingStep(result,ci,n);
     partial=n<list.length;
@@ -533,7 +641,7 @@ async function showLoadingSteps(input,result){
   selectContainer();
   if(input.mode==='pallet'){
     try {
-      const {renderPalletGuide}=await import('./solver/pallet-guide.js?v=pallet-2');
+      const {renderPalletGuide}=await import('./solver/pallet-guide.js?v=pallet-3');
       if(window.latestCargoResult!==result)return;
       guideHost.hidden=false;
       selectGuide=renderPalletGuide(guideHost,input,result,(id,ci)=>{
@@ -551,7 +659,7 @@ async function showLoadingSteps(input,result){
 document.getElementById('exportBtn').textContent='导出装载步骤';
 document.getElementById('exportBtn').onclick=async()=>{
   if(!window.latestCargoResult?.audit?.valid)return alert('请先计算通过校验的装柜方案。');
-  const {loadingStepsCsv}=await import('./solver/export.js?v=20260922-5');
+  const {loadingStepsCsv}=await import('./solver/export.js?v=pallet-3');
   const url=URL.createObjectURL(new Blob([loadingStepsCsv(window.latestCargoInput,window.latestCargoResult)],{type:'text/csv;charset=utf-8'}));
   const link=document.createElement('a');link.href=url;link.download='cargo-loading-steps.csv';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -562,7 +670,7 @@ function cargoSnapshotFromForm(){
   return {
     version:2,
     mode,
-    products:products.map(({name,sku,l,w,h,q,kg,rotate,side,color,group,stackable,maxLayers,maxTopKg})=>({name,sku,l,w,h,q,kg,rotate,side,color,group,stackable,maxLayers,maxTopKg})),
+    products:products.map(product=>({...product})),
     containerType:document.getElementById('container').value,
     containerQty:+document.getElementById('containerQty').value,
     containerSafety:containerSafetyFromForm(),
@@ -617,7 +725,31 @@ function showCargoSnapshotLink(url,id,resultHash){
 // G/F are stable indices. Each added size takes 4+4+3 base-36 digits for l/w/qty.
 const linkGoals=['complete-order','proportional','max-count','group-sku','min-mixed','max-volume','balanced-volume','min-pallets','door-space'];
 const linkForks=['both','short','long'];
-const linkStrategies=['baseline','empty-after-rejection','pallet-stack','pallet-joint','pallet-grid',...linkGoals.map(g=>'pallet-'+g)];
+const linkStrategies=['baseline','empty-after-rejection','pallet-stack','pallet-joint','pallet-grid',...linkGoals.map(g=>'pallet-'+g),'pallet-topoff','pallet-topoff-joint'];
+// The v2 service keeps at most 50 warnings of 500 characters each. The solver
+// reserves space for one metadata record. Each product needs only two bits.
+const topOffMarker='@topoff/';
+function encodeTopOff(t,products){
+  const flags=products.map(p=>Number(p.canTopOff!==false)+2*Number(p.canSupportTopOff!==false)).join('');
+  return topOffMarker+'1:'+ [t.clearanceMm,t.maxBoxKg,t.maxLayers,Number(t.mixed),flags].join(',');
+}
+function restoreTopOff(snapshot){
+  const warnings=snapshot.result?.warnings??[];
+  const index=warnings.findIndex(w=>w.startsWith(topOffMarker));
+  if(index===-1)return;
+  const invalid=()=>{throw new Error('保存的顶部补装条件无效或版本不支持，请重新生成测试网址。')};
+  const encoded=warnings[index];
+  if(index!==warnings.length-1||snapshot.mode!=='pallet'||!encoded.startsWith(topOffMarker+'1:'))invalid();
+  const [clearance,weight,layers,mixed,flags='']=encoded.slice(topOffMarker.length+2).split(',');
+  const t={enabled:true,clearanceMm:Number(clearance),maxBoxKg:Number(weight),maxLayers:Number(layers),mixed:mixed==='1'};
+  if(!/^[0-3]{1,100}$/.test(flags)||flags.length!==snapshot.products.length||
+    topOffError(t,capacities[snapshot.containerType],snapshot.pallet.allowStack))invalid();
+  const restored=snapshot.products.map((p,i)=>({...p,canTopOff:!!(flags[i]&1),canSupportTopOff:!!(flags[i]&2)}));
+  if(encodeTopOff(t,restored)!==encoded)invalid();
+  snapshot.pallet.topOff=t;
+  snapshot.products=restored;
+  warnings.pop();
+}
 function palletLinkParam({mode,optimizationGoal,pallet:p}){
   if(mode!=='pallet')return '';
   const flags=Number(!!p.allowStack)+2*Number(!!p.conservative);
@@ -630,6 +762,13 @@ function palletLinkParam({mode,optimizationGoal,pallet:p}){
   return [key,...numbers.slice(0,size)].join('_')+(stock?'~'+stock:'');
 }
 function snapshotForTransport(snapshot){
+  if(snapshot.mode==='pallet'&&snapshot.pallet.topOff?.enabled){
+    const {topOff,...pallet}=snapshot.pallet;
+    const warnings=snapshot.result.warnings??[];
+    if(warnings.length>=50||snapshot.products.length>100)throw new Error('方案超出短网址容量，无法保存顶部补装条件。');
+    snapshot={...snapshot,pallet,products:snapshot.products.map(({canTopOff,canSupportTopOff,...p})=>p),
+      result:{...snapshot.result,warnings:[...warnings,encodeTopOff(topOff,snapshot.products)]}};
+  }
   const param=palletLinkParam(snapshot);
   if(!param)return snapshot;
   const {result}=snapshot;
@@ -646,7 +785,7 @@ function snapshotForTransport(snapshot){
 function restorePalletLink(snapshot){
   const search=snapshot.result?.search;
   const [strategy,param,...extra]=(search?.strategy??'').split('|p=');
-  if(param===undefined)return;
+  if(param===undefined)return restoreTopOff(snapshot);
   const invalid=()=>{throw new Error('保存的托盘参数无效或版本不支持，请重新生成测试网址。')};
   if(snapshot.mode!=='pallet'||snapshot.optimizationGoal!=='complete-order'||!strategy||extra.length||search.strategy.length>80||
       !/^1[0-8][0-2][0-3](?:_\d{1,5}(?:_\d{1,5}(?:_\d+(?:\.\d+)?(?:e-\d+)?)?)?)?(?:~(?:[0-9a-z]{11}){1,2})?$/.test(param))invalid();
@@ -668,6 +807,7 @@ function restorePalletLink(snapshot){
   Object.assign(snapshot.pallet,pallet);
   snapshot.optimizationGoal=optimizationGoal;
   search.strategy=original;
+  restoreTopOff(snapshot);
 }
 async function persistCargoSnapshot(snapshot=cargoSnapshotFromForm()){
   const status=document.getElementById('shareStatus');
@@ -687,7 +827,7 @@ async function persistCargoSnapshot(snapshot=cargoSnapshotFromForm()){
   }
 }
 function applyCargoSnapshot(snapshot){
-  products=snapshot.products.map(product=>({group:1,stackable:true,maxLayers:99,maxTopKg:null,...product}));
+  products=snapshot.products.map(product=>({...defaultSafety,...product}));
   renderProducts();
   document.getElementById('container').value=snapshot.containerType;
   document.getElementById('containerQty').value=snapshot.containerQty;
@@ -712,6 +852,12 @@ function applyCargoSnapshot(snapshot){
   document.getElementById('palletAllowStack').value=String(snapshot.pallet.allowStack??false);
   document.getElementById('palletMaxTopKg').value=snapshot.pallet.maxTopKg??'';
   document.getElementById('palletConservative').value=String(snapshot.pallet.conservative??false);
+  const t=snapshot.pallet.topOff;
+  document.getElementById('topOffEnabled').checked=t?.enabled===true;
+  document.getElementById('topOffClearanceMm').value=t?.clearanceMm??200;
+  document.getElementById('topOffMaxBoxKg').value=t?.maxBoxKg??10;
+  document.getElementById('topOffMaxLayers').value=t?.maxLayers??0;
+  document.getElementById('topOffMixed').checked=t?.mixed??true;
   setCargoMode(snapshot.mode,snapshot.optimizationGoal);
 }
 function compareRestoredCargoAudit(){

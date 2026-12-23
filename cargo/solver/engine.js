@@ -1,8 +1,8 @@
-import { allowedOrientations, normalizeInput, solveBaseline } from './core.js?v=pallet-2';
-import { validateResult } from './validation.js?v=pallet-2';
-import { comparePlans, searchPlans } from './search.js?v=pallet-2';
-import { diagnoseOperations } from './operations.js?v=pallet-2';
-import { planningInput, deckLayouts } from './pallet-search.js?v=pallet-2';
+import { allowedOrientations, normalizeInput, solveBaseline } from './core.js?v=pallet-3';
+import { validateResult } from './validation.js?v=pallet-3';
+import { comparePlans, searchPlans } from './search.js?v=pallet-3';
+import { diagnoseOperations } from './operations.js?v=pallet-3';
+import { planningInput, deckLayouts } from './pallet-search.js?v=pallet-3';
 
 // Only a single-box proof is a hard "cannot fit" diagnosis. A failed heuristic
 // is not evidence that the remaining order is physically impossible.
@@ -77,14 +77,31 @@ export function assessPlan(input, result) {
   const steps = operations?.loadingSteps ?? [], sequenceByPlacement = new Map();
   for (const step of steps) for (const index of step.placementIndices) sequenceByPlacement.set(index, step.sequence);
   let cargoIndex = 0;
-  const byPallet = new Map(steps.map(step => [step.palletId,step.sequence]));
-  const sceneItems = result.sceneItems.map(item => item.kind === 'cargo'
-    ? { ...item, loadSequence: sequenceByPlacement.get(cargoIndex++) ?? item.loadSequence }
-    : { ...item, palletId:item.id, loadSequence:byPallet.get(item.id) });
+  const byPallet = new Map(), ordinals = new Map();
+  for (const step of steps) if (step.kind === 'pallet') {
+    const number = (ordinals.get(step.containerIndex) ?? 0) + 1;
+    ordinals.set(step.containerIndex, number);
+    byPallet.set(step.palletId, {palletNumber:number, loadSequence:step.sequence});
+  }
+  const sceneItems = result.sceneItems.map(item => {
+    if (item.kind === 'pallet') return {...item, palletId:item.id, ...byPallet.get(item.id)};
+    return {...item,...byPallet.get(item.palletId),loadSequence:sequenceByPlacement.get(cargoIndex++) ?? item.loadSequence};
+  });
   const metrics = {...result.metrics};
   if (input.mode === 'pallet') {
     const volume = input.products.reduce((v,b,i)=>v + audit.loadedByProduct[i]*(b.originalVolumeMm3 ?? b.l*b.w*b.h),0);
     const c = input.container;
+    if(input.pallet.topOff?.enabled) {
+      const topOffByProduct=input.products.map(()=>0);
+      for(const b of result.placements) if(b.topOff) topOffByProduct[b.productIndex]++;
+      metrics.topOffByProduct=topOffByProduct;
+      metrics.topOffCount=topOffByProduct.reduce((s,n)=>s+n,0);
+      metrics.preloadedCount=result.placements.length-metrics.topOffCount;
+      metrics.topOffVolumeMm3=topOffByProduct.reduce((s,n,i)=>{
+        const b=input.products[i];
+        return s+n*(b.originalVolumeMm3??b.l*b.w*b.h);
+      },0);
+    }
     metrics.loadedVolumeMm3 = volume;
     metrics.volumeRatio = volume / (c.l*c.w*c.h*(c.quantity??1));
   }
@@ -101,7 +118,7 @@ export function assessPlan(input, result) {
 export async function fingerprintLayout(result) {
   const geometry = (result.sceneItems ?? []).map(item => [item.kind, item.containerIndex, item.productIndex,
     item.originMm.x, item.originMm.y, item.originMm.z,
-    item.dimensionsMm.length, item.dimensionsMm.width, item.dimensionsMm.height]);
+    item.dimensionsMm.length, item.dimensionsMm.width, item.dimensionsMm.height,...(item.topOff ? ['topOff',item.palletId] : [])]);
   geometry.sort((a, b) => { const left=JSON.stringify(a),right=JSON.stringify(b);return left<right?-1:left>right?1:0; });
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(geometry)));
   return [...new Uint8Array(hash)].map(value => value.toString(16).padStart(2, '0')).join('');
@@ -109,7 +126,7 @@ export async function fingerprintLayout(result) {
 
 export async function solvePlan(input, controls = {}) {
   input = planningInput(input);
-  const version = input.mode === 'pallet' ? 'pallet-search/1.1.0' : 'cargo-search/0.9.0';
+  const version = input.mode === 'pallet' ? 'pallet-search/1.2.0' : 'cargo-search/0.9.0';
   const now = controls.now ?? (() => performance.now());
   const started = now(), budgetMs = Math.max(1, Math.min(120000, controls.budgetMs ?? 30000));
   const deadline = Math.min(controls.deadline ?? Infinity, started + budgetMs);

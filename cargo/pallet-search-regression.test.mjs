@@ -48,6 +48,68 @@ async function checked(input, controls) {
   return result;
 }
 
+const topOff = { enabled: true, clearanceMm: 200, maxBoxKg: 10, maxLayers: 0, mixed: true };
+test('按已装托盘补箱，进柜限高、柜顶净空、逐箱步骤及真实库存分别核算', async () => {
+  const controls = { budgetMs: 30000, maxAttempts: 2 };
+  const original = await checked(config(order, { topOff: { ...topOff, enabled: false } }), controls);
+  const result = await solvePlan(config(order, { topOff }), controls);
+  assert.ok(result.audit.valid && result.operations.valid);
+  assert.deepEqual(original.loadedByProduct, [252, 100, 56]);
+  assert.deepEqual(result.loadedByProduct, [395, 141, 56]);
+  assert.equal(result.metrics.preloadedCount, 408);
+  assert.deepEqual(result.metrics.topOffByProduct, [143, 41, 0]);
+  assert.equal(result.metrics.topOffCount, 184);
+  assert.notEqual(result.layoutFingerprint, original.layoutFingerprint);
+  assert.equal(Math.max(...result.palletPlacements.map(d => d.totalHeightMm)), 1764);
+  assert.equal(Math.max(...result.placements.map(b => b.z + b.orientation.heightMm)), 2484);
+  const seen = new Set(), scene = result.sceneItems.filter(s => s.kind === 'cargo');
+  let pallet;
+  for (const step of result.loadingSteps) {
+    if (step.kind === 'pallet') pallet = step.palletId;
+    else assert.ok(step.topOff && step.palletId === pallet && step.cartonCount === 1);
+    for (const i of step.placementIndices) {
+      assert.equal(scene[i].loadSequence, step.sequence);
+      assert.equal(!!scene[i].topOff, !!step.topOff);
+      assert.equal(scene[i].palletId, pallet);
+      assert.ok(!seen.has(i));
+      seen.add(i);
+    }
+  }
+  assert.equal(seen.size, 592);
+});
+
+test('两柜联算先用满第一柜托位，补装和整托共享一份订单及托盘库存', async () => {
+  const input = config(order, { qty: 34, topOff }, { quantity: 2 });
+  const result = await solvePlan(input, { budgetMs: 30000, maxAttempts: 5 });
+  assert.ok(result.audit.valid && result.operations.valid);
+  assert.deepEqual(result.loadedByProduct, [420, 160, 96]);
+  assert.deepEqual(result.metrics.containerDiagnostics.map(c => c.palletsUsed), [20, 6]);
+  assert.equal(result.search.strategy, 'pallet-topoff-joint');
+  assert.equal(result.metrics.preloadedCount + result.metrics.topOffCount, 676);
+});
+
+test('低柜门保留内侧可补装的托位，移位校正重心计入后补箱重量', async () => {
+  const item = carton('X', 100, 100, 100, 9, 1);
+  const input = config([item], { l:100, w:100, qty:3, heightMm:20, maxH:120, gap:0, maxLoadKg:50,
+    emptyWeightKg:1, topOff }, { l:300, w:100, h:520, doorWidthMm:100, doorHeightMm:120 });
+  const run = () => solvePlan(input, { maxAttempts: 4, budgetMs: 30000 });
+  const low = await run();
+  assert.equal(low.placements.length, 7);
+  assert.ok(low.placements.every(b => !b.topOff || b.x < 200));
+  input.pallet.qty = 1;
+  Object.assign(input.container, { l:400, doorHeightMm:400, maxLongitudinalOffsetMm:0 });
+  const centered = await run();
+  assert.equal(centered.placements.length, 3);
+  assert.equal(centered.palletPlacements[0].x, 150);
+  input.pallet.topOff = { ...topOff, maxLayers: 1 };
+  assert.equal((await run()).placements.length, 2);
+  item.canTopOff = false;
+  assert.equal((await run()).placements.length, 1);
+  item.canTopOff = true;
+  item.canSupportTopOff = false;
+  assert.equal((await run()).placements.length, 1);
+});
+
 test('历史原单使用两种托向、三款按比例齐发，续柜后整单守恒', async () => {
   const first = await checked(config());
   assert.ok(first.loadedByProduct.every((n,i)=>n >= [245,93,56][i]));

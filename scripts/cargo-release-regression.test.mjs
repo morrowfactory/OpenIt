@@ -41,6 +41,8 @@ test('public acceptance verifies canonical redirects, actual entry, all hashes a
     assert.equal(report.behavior.loadedLargePlan, report.behavior.renderedLargePlan);
     assert.equal(report.behavior.palletHeightMm, 1794);
     assert.ok(report.behavior.mixedPalletCartons >= 407);
+    assert.ok(report.behavior.supplementedCartons >= 592 && report.behavior.topOffCount > 0);
+    assert.ok(requested.includes('/cargo/solver/pallet-topoff.js'));
     assert.equal(report.behavior.twinPallets, 34);
     assert.equal(report.behavior.mixedPallets, 20);
     await assert.rejects(verifyPublicRelease(artifact, sha, 'https://openit.cc', async address =>

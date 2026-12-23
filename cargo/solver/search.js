@@ -2,9 +2,9 @@ import {
   allowedOrientations, applyTopLoad, boxesOverlap, canPassDoor, computeContainerDiagnostics,
   computeLooseGapStats, directSupportItems, makeBox, normalizeInput, solveBaseline,
   supportRatio, toBrowserResult, validateStackSafety,
-} from "./core.js?v=pallet-2";
+} from "./core.js?v=pallet-3";
 
-import { palletSearch, palletScore } from './pallet-search.js?v=pallet-2';
+import { palletSearch, palletScore } from './pallet-search.js?v=pallet-3';
 
 const EPS = 1e-6;
 const volume = box => box.length * box.width * box.height;

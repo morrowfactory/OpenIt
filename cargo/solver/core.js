@@ -1130,6 +1130,7 @@ function Ol(i, t, e) {
     }, {
         id: `cargo-${i.containerIndex}-${e}`,
         ...(i.palletId ? { palletId: i.palletId, cartonNumber: e + 1 } : {}),
+        ...(i.topOff ? {topOff:true} : {}),
         kind: "cargo",
         sku: i.sku,
         productIndex: i.productIndex,

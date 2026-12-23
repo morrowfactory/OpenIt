@@ -4,7 +4,7 @@ import test from 'node:test';
 import { Script } from 'node:vm';
 
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-const stockValidation = html.slice(html.indexOf('function palletStockError'), html.indexOf('function palletSafetyFromForm'));
+const stockValidation = html.slice(html.indexOf('const capacities='), html.indexOf('function palletSafetyFromForm'));
 const linkCodec = html.slice(html.indexOf('const linkGoals='), html.indexOf('function applyCargoSnapshot'));
 
 test('all inline planner scripts parse', () => {
@@ -20,7 +20,60 @@ test('browser separates pallet deck thickness from loaded height', () => {
 });
 
 test('unknown top-load capacity stays blank when restoring legacy snapshots', () => {
-  assert.match(html, /products=snapshot\.products\.map\(product=>\(\{group:1,stackable:true,maxLayers:99,maxTopKg:null/);
+  assert.match(html, /const defaultSafety=\{group:1,stackable:true,maxLayers:99,maxTopKg:null,canTopOff:true,canSupportTopOff:true/);
+  assert.match(html, /products=snapshot\.products\.map\(product=>\(\{\.\.\.defaultSafety,\.\.\.product\}\)\)/);
+});
+
+test('柜内补装只在托盘模式开启后生效，与叠托互斥并校验净空、层数和补箱单重',()=>{
+  const fields={container:'40HQ',palletThickness:144,palletAllowStack:false,topOffEnabled:false,
+    topOffClearanceMm:200,topOffMaxBoxKg:10,topOffMaxLayers:0,topOffMixed:true};
+  const document={getElementById:id=>({value:String(fields[id]??''),checked:fields[id]===true,validity:{}})};
+  const source=html.slice(html.indexOf('const capacities='),html.indexOf('function validateInputs'));
+  const get=mode=>new Script(source+'\npalletSafetyFromForm()').runInNewContext({document,mode}).topOff;
+  assert.equal(get('pallet'),undefined);
+  fields.topOffEnabled=true;
+  assert.equal(get('loose'),undefined);
+  assert.deepEqual(structuredClone(get('pallet')),{enabled:true,clearanceMm:200,maxBoxKg:10,maxLayers:0,mixed:true});
+  for(const [id,bad] of Object.entries({topOffClearanceMm:['',-1,0.5,2698,5001],topOffMaxLayers:['',-1,1.1,100],
+    topOffMaxBoxKg:['',0,100001],palletAllowStack:[true]})){
+    const old=fields[id];
+    for(const value of bad){
+      fields[id]=value;
+      assert.throws(()=>get('pallet'),/预留|层数|单重|超出|叠放/);
+    }
+    fields[id]=old;
+  }
+  Object.assign(fields,{topOffMixed:false,topOffClearanceMm:0,topOffMaxLayers:99,topOffMaxBoxKg:8.35});
+  assert.deepEqual(structuredClone(get('pallet')),{enabled:true,clearanceMm:0,maxBoxKg:8.35,maxLayers:99,mixed:false});
+});
+
+test('含 100 款补装权限的短链可通过旧服务，保留原告警和目标并拒绝无效补装记录',()=>{
+  const {save,restore}=new Script(stockValidation+linkCodec+'\n({save:snapshotForTransport,restore:restorePalletLink})').runInNewContext({});
+  const topOff={enabled:true,clearanceMm:200,maxBoxKg:9.5,maxLayers:0,mixed:false};
+  const products=Array.from({length:100},(_,i)=>({sku:'P'+i,canTopOff:!!(i&1),canSupportTopOff:!!(i&2)}));
+  for(const goal of ['complete-order','balanced-volume']){
+    const original={mode:'pallet',optimizationGoal:goal,containerType:'40HQ',products,
+      pallet:{l:1200,w:1000,qty:20,topOff,edgeMm:0,toleranceMm:0,allowStack:false,conservative:false,forkEntry:'both',maxTopKg:null},
+      result:{search:{strategy:'pallet-topoff-joint'},warnings:['待复核']}};
+    const stored=structuredClone(save(original));
+    assert.equal(stored.pallet.topOff,undefined);
+    assert.equal(stored.products[0].canTopOff,undefined);
+    assert.equal(original.result.warnings.length,1);
+    const metadata=stored.result.warnings.at(-1);
+    assert.equal(metadata,'@topoff/1:200,9.5,0,0,'+'0123'.repeat(25));
+    for(const bad of ['@topoff/2:',metadata+'1',metadata.slice(0,-1),metadata.replace('200','2698'),
+      metadata.replace('9.5','0'),metadata.replace('0,0,','100,0,'),metadata.replace('0,0,','0,2,'),
+      metadata.replace('0123','0124'),metadata+',0']){
+      const invalid=structuredClone(stored);
+      invalid.result.warnings[1]=bad;
+      assert.throws(()=>restore(invalid),/补装条件无效/);
+    }
+    const duplicate=structuredClone(stored);
+    duplicate.result.warnings.push(metadata);
+    assert.throws(()=>restore(duplicate),/补装条件无效/);
+    restore(stored);
+    assert.deepEqual(structuredClone(stored),original);
+  }
 });
 
 test('conservative mode affects the plan without overwriting shared dimensions or permissions', () => {

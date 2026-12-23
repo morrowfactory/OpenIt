@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 const sha256 = body => createHash('sha256').update(body).digest('hex');
 const requiredModules = ['client', 'core', 'engine', 'export', 'operations', 'pallet-guide', 'pallet-patterns',
   'pallet-insights', 'pallet-space', 'pallet-interlock', 'pallet-layout', 'pallet-heights',
-  'pallet-search', 'search', 'validation', 'worker'].map(name => `solver/${name}.js`);
+  'pallet-search', 'pallet-topoff', 'search', 'validation', 'worker'].map(name => `solver/${name}.js`);
 const isPublicPath = name => name === 'index.html' || /^(?:assets|solver)\/[A-Za-z0-9_./-]+\.(?:js|css|wasm)$/.test(name) && !name.split('/').includes('..');
 
 async function publicFiles(root, prefix = '') {
@@ -89,6 +89,18 @@ export async function verifyBehavior(moduleRoot) {
   assert.ok(mixedPallets.loadedByProduct.every((n,i)=>n >= [245,93,56][i]));
   assert.ok(mixedPallets.placements.length >= 407 && mixedPallets.metrics.volumeRatio > 0.46);
   assert.equal(mixedPallets.audit.minimumSupportRatio,1);
+  const topOff = { enabled:true, clearanceMm:200, maxBoxKg:10, maxLayers:0, mixed:true };
+  const supplemented = await solvePlan({...order, pallet:{...order.pallet,topOff}}, {budgetMs:30000,maxAttempts:2});
+  assert.ok(supplemented.audit.valid && supplemented.operations.valid);
+  assert.equal(supplemented.audit.minimumSupportRatio,1);
+  assert.ok(supplemented.placements.length >= 592 && supplemented.metrics.volumeRatio >= 0.62);
+  assert.equal(supplemented.metrics.topOffByProduct[2],0);
+  assert.ok(supplemented.palletPlacements.every(d=>d.totalHeightMm <= order.pallet.maxH));
+  assert.ok(supplemented.placements.every(b=>b.z+b.orientation.heightMm <= order.container.h-topOff.clearanceMm));
+  const { preloadedCount, topOffCount } = supplemented.metrics;
+  assert.ok(topOffCount > 0 && topOffCount + preloadedCount === supplemented.placements.length);
+  assert.equal(supplemented.sceneItems.filter(s=>s.topOff).length,topOffCount);
+  assert.equal(supplemented.loadingSteps.filter(s=>s.topOff).length,topOffCount);
   const twin = await solvePlan({...order, container:{...order.container,quantity:2}, pallet:{...order.pallet,qty:34}},
     { budgetMs:30000, maxAttempts:2 });
   assert.ok(twin.audit.valid && twin.operations.valid);
@@ -97,6 +109,7 @@ export async function verifyBehavior(moduleRoot) {
   assert.equal(mixedPallets.audit.valid,true);
   assert.equal(mixedPallets.loadingSteps.length,20);
   return { mixedCartons: 6, mixedContainers: 1, mixedGapMm: 0, loadedLargePlan: many.placements.length,
+    supplementedCartons: supplemented.placements.length, topOffCount,
     twinPallets: twin.palletsUsed, mixedPalletCartons: mixedPallets.placements.length, mixedPallets: mixedPallets.palletsUsed,
     renderedLargePlan: visibleCargo.length, palletCartons: 11, palletHeightMm: 1794 };
 }

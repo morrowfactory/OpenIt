@@ -1,5 +1,5 @@
 // Operational diagnostics are separate from geometric/result validation.
-import { palletBelow } from './validation.js?v=pallet-2';
+import { palletBelow } from './validation.js?v=pallet-3';
 
 const EPS = 1e-6;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
@@ -29,10 +29,15 @@ function contactArea(a, b) {
 
 function transportedUnits(cargo, pallets, input, fail) {
   if (input.mode !== 'pallet') return cargo.map(box => ({ ...box, placementIndices: [box.index], cartonCount: 1 }));
-  const units = pallets.map(pallet => ({ ...pallet, placementIndices: [], cartonCount: 0, priorityGroup: 1 }));
+  const units = pallets.map(pallet => ({ ...pallet, deckTop: pallet.z2, placementIndices: [], cartonCount: 0, priorityGroup: 1, extras: [] }));
   for (const box of cargo) {
     const unit = palletBelow(box, units);
     if (!unit || (box.palletId != null && box.palletId !== unit.id)) { fail('PALLET_MEMBERSHIP', '无法确定货物属于哪个整托，装卸步骤无法确认。', box); continue; }
+    if (box.topOff) {
+      if (!input.pallet?.topOff?.enabled || box.palletId !== unit.id) fail('TOP_OFF_MEMBERSHIP', '补箱未启用或未指定所属托盘。', box);
+      unit.extras.push({ ...box, placementIndices: [box.index], cartonCount: 1 });
+      continue;
+    }
     if (unit.cartonCount && unit.priorityGroup !== box.priorityGroup) fail('PALLET_PRIORITY_GROUPS', '同一托盘混入不同装卸组，无法按组整托卸出。', unit);
     unit.priorityGroup = box.priorityGroup;
     unit.placementIndices.push(box.index);
@@ -51,7 +56,7 @@ function loadOrder(units, input, fail) {
     const first = units[a], second = units[b];
     if (Math.abs(first.z2 - second.z) <= EPS && contactArea(first, second) > EPS) edge(a, b);
     if (Math.abs(second.z2 - first.z) <= EPS && contactArea(first, second) > EPS) edge(b, a);
-    if (intersects(first, second, 'y', 'y2') && intersects(first, second, 'z', 'z2')) {
+    if (!first.topOff && intersects(first, second, 'y', 'y2') && intersects(first, second, 'z', 'z2')) {
       if (first.x2 <= second.x + EPS) edge(a, b);
       if (second.x2 <= first.x + EPS) edge(b, a);
     }
@@ -74,11 +79,52 @@ function loadOrder(units, input, fail) {
     ordered.push(units[next]);
     for (const index of outgoing[next]) degrees[index]--;
   }
-  return ordered.map((unit, index) => ({ sequence: index + 1, containerIndex: unit.containerIndex, kind: unit.kind,
-    id: unit.id, ...(unit.kind === 'cargo' ? { productIndex: unit.productIndex } : { palletId: unit.id }),
+  return ordered;
+}
+
+// Translate from the door above the existing skyline and lower vertically.
+// A low lintel requires an unobstructed carton-length lift zone inside the door.
+// Reversing these same moves in reverse step order gives the unloading path.
+function carryHeight(box, loaded, container, fail) {
+  let z = box.z, entry = 0;
+  for (const lower of loaded) {
+    if (lower.x2 <= box.x + EPS || !intersects(box, lower, 'y', 'y2')) continue;
+    z = Math.max(z, lower.z2);
+    if (lower.x2 > container.l - box.l + EPS) entry = Math.max(entry, lower.z2);
+  }
+  const carry = z + 30;
+  if (carry + box.h > container.h + EPS)
+    fail('TOP_OFF_PATH', '补箱沿柜门方向进给和下放时，越过已装货物的举升净空不足 30 mm。', box);
+  if ((finite(container.doorWidthMm) && box.w > container.doorWidthMm + EPS) ||
+      (finite(container.doorHeightMm) && entry + (entry ? 30 : 0) + box.h > container.doorHeightMm + EPS))
+    fail('TOP_OFF_DOOR', '补箱无法按当前朝向从柜门送入并在柜内举升。', box);
+  return carry;
+}
+
+function loadingSequence(units, boxes, input, fail) {
+  const steps = [], placed = [];
+  const includeExtras = units.some(u => u.extras?.length);
+  const append = (unit, extra = {}) => steps.push({
+    sequence: steps.length + 1, containerIndex: unit.containerIndex, kind: unit.kind, id: unit.id,
+    ...(unit.kind === 'cargo' ? { productIndex: unit.productIndex } : { palletId: unit.id }),
     placementIndices: unit.placementIndices, cartonCount: unit.cartonCount, priorityGroup: unit.priorityGroup,
     x: unit.x, y: unit.y, z: unit.z, lengthMm: unit.l, widthMm: unit.w, heightMm: unit.h,
-    instruction: unit.kind === 'pallet' ? `整托装入（${unit.cartonCount} 箱）` : '按此位置装入单箱' }));
+    instruction: unit.kind === 'pallet' ? `整托装入（${unit.cartonCount} 箱）` : '按此位置装入单箱',
+    ...extra,
+  });
+  for (const unit of loadOrder(units, input, fail)) {
+    append(unit);
+    if (!includeExtras) continue;
+    placed.push({ ...unit, z2: unit.deckTop });
+    for (const i of unit.placementIndices) placed.push(boxes.get(i));
+    for (const box of loadOrder(unit.extras, input, fail)) {
+      if (box.priorityGroup !== unit.priorityGroup) fail('PALLET_PRIORITY_GROUPS', '补箱须与整托同组。', box);
+      const carryZMm = carryHeight(box, placed, input.container, fail);
+      append(box, { topOff: true, palletId: unit.id, carryZMm, instruction: '整托就位后在柜内补装单箱' });
+      placed.push(box);
+    }
+  }
+  return steps;
 }
 
 function floorLoads(boxes) {
@@ -127,6 +173,7 @@ export function diagnoseOperations(input, result) {
   if (!longitudinalChecked || !lateralChecked) warnings.add('未提供完整的纵向、横向重心偏移限制，未提供方向的重心安全范围未校验。');
   if (pallets.length && !finite(input.pallet?.emptyWeightKg)) warnings.add('托盘自重未提供；重心与地板载荷仅计入已知重量。');
   warnings.add('装卸顺序按轴向平移和支撑依赖检查；人员、叉车、绑扎操作及转向所需空间未校验。');
+  if (cargo.some(box => box.topOff)) warnings.add('柜内补箱仅供规划试算。按箱体直线进给并预留 30 mm 举升空间，实际门洞位置、侧向操作、搬运工具、包装承重及固定方式须现场复核。');
   const containerDiagnostics = [], loadingSteps = [];
   for (let containerIndex = 0; containerIndex < (container.quantity ?? 1); containerIndex++) {
     const cargoBoxes = cargo.filter(box => box.containerIndex === containerIndex), palletBoxes = pallets.filter(box => box.containerIndex === containerIndex);
@@ -150,14 +197,14 @@ export function diagnoseOperations(input, result) {
     if (centerOfGravityMm && lateralChecked && lateralOffsetMm > container.maxLateralOffsetMm + EPS) fail('LATERAL_CENTER', '横向重心偏移超过输入限制。', { containerIndex });
     const floorContacts = floorLoads(boxes), peakFloorLoadKgM2 = floorContacts.length ? Math.max(...floorContacts.map(contact => contact.loadKgM2)) : 0;
     if (floorChecked && peakFloorLoadKgM2 > container.maxFloorLoadKgM2 + EPS) fail('FLOOR_LOAD', '底层承载区域的估算地板载荷超过输入限制。', { containerIndex });
-    const steps = loadOrder(units, input, fail);
+    const steps = loadingSequence(units, new Map(cargoBoxes.map(box => [box.index, box])), input, fail);
     loadingSteps.push(...steps);
     containerDiagnostics.push({ containerIndex, centerOfGravityMm, longitudinalOffsetMm, lateralOffsetMm, peakFloorLoadKgM2,
       floorContacts, doorChecked, floorLoadStatus: floorChecked ? 'footprint-estimate' : 'not-checked',
       longitudinalCenterChecked: longitudinalChecked, lateralCenterChecked: lateralChecked,
-      loadingSequenceAvailable: steps.length === units.length });
+      loadingSequenceAvailable: steps.length === units.length + units.reduce((n, unit) => n + (unit.extras?.length ?? 0), 0) });
   }
   return { valid: errorCount === 0, errors, errorCount, errorsTruncated: errorCount > errors.length,
     warnings: [...warnings], containerDiagnostics, loadingSteps, doorChecked,
-    sequenceModel: '散箱先装支撑箱；同高度与宽度投影重叠时，深处先装；装卸组号较小者先装。托盘先完成码托，再按整托装入。卸货按每柜步骤逆序。' };
+    sequenceModel: '散箱先装支撑箱，同高度与宽度投影重叠时深处先装。装卸组号较小者先装。整托就位后完成该托的柜内补箱，再装下一托。卸货按每柜步骤逆序。' };
 }
