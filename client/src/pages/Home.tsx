@@ -494,7 +494,12 @@ export default function Home() {
 
   // Keep links shared before the release notes moved to their own page.
   useEffect(() => {
-    if (window.location.hash === "#viewer-releases") window.location.replace("/releases/");
+    const openReleases = () => {
+      if (window.location.hash === "#viewer-releases") window.location.replace("/releases/");
+    };
+    openReleases();
+    window.addEventListener("hashchange", openReleases);
+    return () => window.removeEventListener("hashchange", openReleases);
   }, []);
 
   // Set page title for SEO
