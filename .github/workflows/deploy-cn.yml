@@ -75,7 +75,7 @@ jobs:
           previous=$(curl -fsSL --retry 3 "https://openit.coriton.cn/cn-release.txt?$SHA")
           [[ "$previous" =~ ^[a-f0-9]{40}$ ]]
           mode=publish
-          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]] && git diff --quiet "$previous" "$SHA" -- client shared vite.config.ts scripts/release-notes.mjs; then
+          if git diff --quiet "$previous" "$SHA" -- client shared server vite.config.ts scripts/release-notes.mjs; then
             mode=keep
           fi
           current=""
@@ -99,6 +99,14 @@ jobs:
           printf '%s\n' "$PIN" > "$RUNNER_TEMP/known"
           unset KEY PIN
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SHA"
+          digest=$(sha256sum scripts/openit_cn_retention.py | cut -d' ' -f1)
+          previous=$(curl -fsS "https://openit.coriton.cn/cn-release.txt?$SHA")
+          [[ "$previous" =~ ^[a-f0-9]{40}$ ]]
+          if [[ "$previous" == "$SHA" ]]; then exit 0; fi
+          echo "plan $previous $digest" |
+            ssh -T -i "$RUNNER_TEMP/key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known" openit-zh-deploy@120.79.245.226 |
+            grep -Fx "plan=$previous"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SHA"
           { echo "$SHA $(sha256sum cn.tgz | cut -d' ' -f1)"; cat cn.tgz; } |
             ssh -T -i "$RUNNER_TEMP/key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known" openit-zh-deploy@120.79.245.226 |
             grep -Fx "deployed=$SHA"
@@ -116,3 +124,13 @@ jobs:
           for file in index.html releases/index.html releases/style.css cargo/index.html assets/vendor/v1/occt-import-js/occt-import-js.wasm assets/vendor/v1/cad-data/fonts/fonts.json assets/libredwg-parser-worker.js; do
             curl -fsS --retry 2 "$url/$file" | cmp - "dist/public/$file"
           done
+      - name: 公网验收后保留当前版和两个回滚版本
+        if: success() && steps.cargo.outputs.publish == 'yes'
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SHA"
+          test "$(curl -fsS "https://openit.coriton.cn/cn-release.txt?$SHA")" = "$SHA"
+          digest=$(sha256sum scripts/openit_cn_retention.py | cut -d' ' -f1)
+          echo "accept $SHA $digest" |
+            ssh -T -i "$RUNNER_TEMP/key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known" openit-zh-deploy@120.79.245.226 |
+            tee -a "$GITHUB_STEP_SUMMARY" | grep -Fx "accept=$SHA"

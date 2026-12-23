@@ -1,0 +1,50 @@
+name: 启用国内站三版保留策略
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: 当前 main 的完整提交号
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: production-openit-coriton-cn
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main' && inputs.release_sha == github.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production-openit-coriton-cn
+    env:
+      SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: 校验控制器及固定摘要
+        run: |
+          test "$(git rev-parse HEAD)" = "$SHA"
+          python3 scripts/openit_cn_test.py
+      - name: 启用策略、回读版本并预演
+        env:
+          KEY: ${{ secrets.CN_KEY }}
+          PIN: ${{ secrets.CN_HOST_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$KEY" | tr -d '\r' > "$RUNNER_TEMP/key"
+          printf '%s\n' "$PIN" > "$RUNNER_TEMP/known"
+          unset KEY PIN
+          remote() {
+            ssh -T -i "$RUNNER_TEMP/key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known" openit-zh-deploy@120.79.245.226
+          }
+          file=scripts/openit_cn_retention.py
+          digest=$(sha256sum "$file" | cut -d' ' -f1)
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SHA"
+          { echo "promote $SHA $digest"; cat "$file"; } | remote | grep -Fx "active=$SHA $digest"
+          echo "status $SHA $digest" | remote | grep -Fx "active=$SHA $digest"
+          current=$(curl -fsS "https://openit.coriton.cn/cn-release.txt?$SHA")
+          [[ "$current" =~ ^[a-f0-9]{40}$ ]]
+          echo "plan $current $digest" | remote | tee -a "$GITHUB_STEP_SUMMARY" | grep -Fx "plan=$current"

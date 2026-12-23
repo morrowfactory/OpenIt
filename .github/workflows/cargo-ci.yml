@@ -8,6 +8,8 @@ on:
       - 'scripts/release-notes*'
       - 'client/public/releases/**'
       - '.github/workflows/deploy-cn.yml'
+      - '.github/workflows/promote-cn.yml'
+      - 'scripts/openit*cn*.py'
       - '.github/workflows/deploy-openit.yml'
       - '.github/workflows/cargo-ci.yml'
   push:
@@ -18,6 +20,8 @@ on:
       - 'scripts/release-notes*'
       - 'client/public/releases/**'
       - '.github/workflows/deploy-cn.yml'
+      - '.github/workflows/promote-cn.yml'
+      - 'scripts/openit*cn*.py'
       - '.github/workflows/deploy-openit.yml'
       - '.github/workflows/cargo-ci.yml'
 
@@ -35,3 +39,4 @@ jobs:
           node-version: '24'
       - run: node --test cargo/*regression.test.mjs
       - run: node --test scripts/cargo-release-regression.test.mjs scripts/release-notes.test.mjs
+      - run: python3 scripts/openit_cn_test.py
