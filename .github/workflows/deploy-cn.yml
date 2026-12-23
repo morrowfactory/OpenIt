@@ -1,5 +1,9 @@
 name: 国内站独立发布
 on:
+  workflow_run:
+    workflows: ["Deploy OpenIt"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       release_sha:
@@ -13,7 +17,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' && inputs.release_sha == github.sha
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (inputs.release_sha == github.sha ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'workflow_dispatch' &&
+       github.event.workflow_run.head_sha == github.sha))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production-openit-coriton-cn
@@ -26,7 +35,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.23.1'
+      - name: 比对国际站实际发布的装柜文件，跳过重复发布
+        id: cargo
+        run: |
+          set -euo pipefail
+          mkdir -p comparison/cargo
+          cp -r cargo/{index.html,assets,solver} comparison/cargo/
+          curl -fsSL --retry 3 "https://openit.cc/cargo/release.json?$SHA" > international.json
+          source_sha=$(jq -er .releaseSha international.json)
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run && "$source_sha" != "$SHA" ]]; then
+            echo "国际站未发布该提交，跳过只读检查"
+            exit 0
+          fi
+          node scripts/cargo-release-check.mjs manifest comparison "$source_sha"
+          cmp international.json comparison/cargo/release.json
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run && "$(curl -fsS https://openit.coriton.cn/cn-release.txt)" == "$SHA" ]]; then exit 0; fi
+          echo "publish=yes" >> "$GITHUB_OUTPUT"
       - name: 核对主线并构建国内站
+        if: steps.cargo.outputs.publish == 'yes'
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SHA"
@@ -42,12 +68,13 @@ jobs:
           sed -i 's|https://openit.cc|https://openit.coriton.cn|g' client/index.html client/src/pages/Home.tsx client/src/components/SiteChrome.tsx client/public/{robots.txt,sitemap.xml,llms.txt}
           pnpm build
           node --check dist/index.js
-          mkdir dist/public/cargo
-          cp -r cargo/{index.html,assets,solver} dist/public/cargo/
+          cp -r comparison/cargo dist/public/
+          node scripts/cargo-release-check.mjs verify-local dist/public "$(jq -r .releaseSha international.json)"
           echo "$SHA" > dist/public/cn-release.txt
           test -s dist/public/assets/vendor/v1/asset-manifest.json
           tar -C dist -czf cn.tgz index.js public
       - name: 安装并核实国内站版本
+        if: steps.cargo.outputs.publish == 'yes'
         env:
           KEY: ${{ secrets.CN_KEY }}
           PIN: ${{ secrets.CN_HOST_KEY }}
@@ -62,11 +89,15 @@ jobs:
             ssh -T -i "$RUNNER_TEMP/key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known" openit-zh-deploy@120.79.245.226 |
             grep -Fx "deployed=$SHA"
       - name: 公网验收
+        if: steps.cargo.outputs.publish == 'yes'
         run: |
           set -euo pipefail
           url=https://openit.coriton.cn
           test "$(curl -fsS "$url/cn-release.txt?$SHA")" = "$SHA"
           curl -fsS "$url/healthz" | jq -e '.ok and .service=="openit"'
+          curl -fsS "$url/cargo/release.json?$SHA" | cmp - international.json
+          jq -r '.files | keys[]' international.json | xargs -P 5 -I FILE curl -fsS --retry 2 -o dist/public/cargo/FILE "$url/cargo/FILE?$SHA"
+          node scripts/cargo-release-check.mjs verify-local dist/public "$(jq -r .releaseSha international.json)"
           for file in index.html cargo/index.html assets/vendor/v1/occt-import-js/occt-import-js.wasm assets/vendor/v1/cad-data/fonts/fonts.json assets/libredwg-parser-worker.js; do
             curl -fsS --retry 2 "$url/$file" | cmp - "dist/public/$file"
           done
