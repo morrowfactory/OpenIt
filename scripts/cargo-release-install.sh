@@ -112,7 +112,7 @@ print('Site process: node=%s web user=%s parent is init=%s' % ((pid/'exe').resol
 print('Parent type:', 'PM2' if 'PM2' in manager else manager if manager in ('systemd','supervisord','node','bash','sh','init','bt') else 'other')
 print('OpenIt systemd service:', 'openit.service' in unit, 'PM2 service:', 'pm2-' in unit)
 for service in re.findall(r'/([A-Za-z0-9_.@-]+\.service)(?:/|$)',unit,re.M):
-    if not re.fullmatch(r'(?:openit|pm2)[A-Za-z0-9_.@-]*\.service',service,re.I): continue
+    if not re.search(r'openit|pm2|cloudparts|supervisor|node|panel',service,re.I) or service.startswith('-'): continue
     print('Site service:',service)
     info = subprocess.check_output(['systemctl','show',service,'-p','MainPID,WorkingDirectory,ActiveState,SubState'],universal_newlines=True)
     fields = dict(line.split('=',1) for line in info.splitlines() if '=' in line)
@@ -120,15 +120,30 @@ for service in re.findall(r'/([A-Za-z0-9_.@-]+\.service)(?:/|$)',unit,re.M):
           (fields.get('MainPID')==pid.name,fields.get('WorkingDirectory')==str(web),
            fields.get('ActiveState')=='active' and fields.get('SubState')=='running'))
 home = Path(os.getenv('PM2_HOME',str(Path.home()/'.pm2')))
-def owns(path):
-    return (path/'pm2.pid').is_file() and (path/'pm2.pid').read_text().strip()==parent.name and (path/'rpc.sock').is_socket()
+def owns(path, process=parent):
+    return (path/'pm2.pid').is_file() and (path/'pm2.pid').read_text().strip()==process.name and (path/'rpc.sock').is_socket()
 print('PM2 parent matches deployment home:', owns(home))
-if 'PM2' in manager:
-    match = re.search(rb'God Daemon \((/[A-Za-z0-9_./-]+)\)',(parent/'cmdline').read_bytes())
-    if match:
+# A package runner or a shell may sit between the listener and its manager.
+# Never log full commands, process titles, environment values or arbitrary paths.
+current = pid
+for level in range(8):
+    command = (current/'cmdline').read_bytes()
+    exe = (current/'exe').resolve().name
+    label = exe if re.fullmatch(r'[A-Za-z0-9_+.-]{1,40}',exe) else 'other'
+    matches = [token for token in ('pm2','God Daemon','nodejs','npm','pnpm','supervisord','openit','cloudparts','dist/index.js','cross-env','BT-Panel','forever','systemd','nodemon','start.sh') if token.encode() in command]
+    print('Site ancestor',level,'binary',label,'markers',matches,'cwd matches', (current/'cwd').resolve()==web,
+          'same owner', current.stat().st_uid==pid.stat().st_uid,'root',current.stat().st_uid==0)
+    if current.name == '1': break
+    match = re.search(rb'God Daemon \((/[A-Za-z0-9_./-]+)\)',command)
+    if match and exe == 'node':
         path = Path(match[1].decode())
-        if owns(path) and re.fullmatch(r'/(?:root|home|www|var)/[A-Za-z0-9_./-]*pm2[0-9]*',str(path)):
+        if owns(path,current) and re.fullmatch(r'/(?:root|home|www|var)/[A-Za-z0-9_./-]*pm2[0-9]*',str(path)):
             print('Verified PM2 daemon directory:', path)
+    current = proc / (current/'status').read_text().split('PPid:')[1].split()[0]
+for index in (1,2):
+    target = os.readlink(pid/'fd'/str(index))
+    print('Site log',index, 'type', 'pipe' if target.startswith('pipe:') else 'null' if target=='/dev/null' else 'file or socket',
+          'markers',[t for t in ('openit','cloudparts','.pm2','supervisor','nodejs','panel','nohup') if t in target.lower()])
 registered = any(f.read_text().strip()==pid.name for f in (home/'pids').glob('openit-*.pid'))
 print('OpenIt PM2 PID matches:', registered)
 if not (cwd and executable and script and 'PM2' in manager and owns(home) and registered):
