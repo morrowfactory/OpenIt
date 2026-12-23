@@ -1,13 +1,28 @@
-import { useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from "react";
+import {
+  useEffect,
+  useRef,
+  useCallback,
+  forwardRef,
+  useImperativeHandle,
+} from "react";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 export interface ThreeViewerHandle {
+  resetView: () => void;
+  zoom: (factor: number) => void;
   captureScreenshot: () => Promise<string | null>;
 }
 
 interface ThreeViewerProps {
   meshData: ParsedMeshData | null;
+  measuring?: boolean;
+  onDistance?: (distance: number | null) => void;
+  exploded?: boolean;
+  section?: number | null;
+  selection?: number | null;
+  hidden?: ReadonlySet<number>;
   className?: string;
 }
 
@@ -29,7 +44,23 @@ export interface ParsedMeshData {
 }
 
 const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
-  function ThreeViewer({ meshData, className }, ref) {
+  function ThreeViewer(
+    {
+      meshData,
+      className,
+      selection,
+      hidden,
+      exploded,
+      section,
+      measuring,
+      onDistance,
+    },
+    ref
+  ) {
+    const bounds = useRef(new THREE.Box3());
+    const parts = useRef<
+      THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]
+    >([]);
     const containerRef = useRef<HTMLDivElement>(null);
     const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
     const sceneRef = useRef<THREE.Scene | null>(null);
@@ -37,8 +68,42 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
     const controlsRef = useRef<OrbitControls | null>(null);
     const animFrameRef = useRef<number>(0);
 
-    // Expose captureScreenshot method via ref
+    // Size the view against the rendered assembly, including exploded offsets.
+    const fit = useCallback(() => {
+      const camera = cameraRef.current;
+      const controls = controlsRef.current;
+      const group = parts.current[0]?.parent;
+      if (!camera || !controls || !group) return;
+      const box = new THREE.Box3().setFromObject(group);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const extent = Math.max(size.x, size.y, size.z, 0.001);
+      const floor = sceneRef.current!.getObjectByName("floor")!;
+      floor.position.set(center.x, box.min.y - extent * 0.015, center.z);
+      floor.scale.setScalar(extent / 130);
+      const distance = (extent * 1.85) / Math.min(1, camera.aspect);
+      controls.minDistance = extent * 0.005;
+      controls.maxDistance = distance * 20;
+      camera.near = extent * 0.0001;
+      camera.far = controls.maxDistance * 2;
+      camera.updateProjectionMatrix();
+      camera.position.set(0.6, 0.5, 0.6).multiplyScalar(distance).add(center);
+      controls.target.copy(center);
+      controls.update();
+      controls.saveState();
+    }, []);
+
     useImperativeHandle(ref, () => ({
+      resetView: () => controlsRef.current?.reset(),
+      zoom: factor => {
+        const controls = controlsRef.current;
+        if (!controls) return;
+        controls.object.position
+          .sub(controls.target)
+          .multiplyScalar(factor)
+          .add(controls.target);
+        controls.update();
+      },
       captureScreenshot: async () => {
         const renderer = rendererRef.current;
         const scene = sceneRef.current;
@@ -64,20 +129,22 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
 
       // Scene
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xf0f4f8);
+      scene.background = new THREE.Color(0xe4ebf5);
       sceneRef.current = scene;
 
       // Grid
-      const gridHelper = new THREE.GridHelper(500, 50, 0xcccccc, 0xe0e0e0);
+      const gridHelper = new THREE.GridHelper(500, 50, 0xa5b6cb, 0xcdd9e8);
+      gridHelper.name = "floor";
       scene.add(gridHelper);
-
-      // Axes
-      const axesHelper = new THREE.AxesHelper(100);
-      scene.add(axesHelper);
 
       // Camera
       const rect = containerRef.current.getBoundingClientRect();
-      const camera = new THREE.PerspectiveCamera(45, rect.width / rect.height, 0.1, 10000);
+      const camera = new THREE.PerspectiveCamera(
+        45,
+        rect.width / rect.height,
+        0.1,
+        10000
+      );
       camera.position.set(200, 200, 200);
       camera.lookAt(0, 0, 0);
       cameraRef.current = camera;
@@ -92,8 +159,14 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
       // Use higher pixel ratio for sharper rendering (up to 2x for retina-quality on standard displays)
       const dpr = Math.min(window.devicePixelRatio, 2);
       renderer.setPixelRatio(dpr > 1 ? dpr : 1.5);
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.localClippingEnabled = true;
+      const room = new RoomEnvironment();
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const lighting = pmrem.fromScene(room, 0.04);
+      scene.environment = lighting.texture;
+      scene.environmentIntensity = 0.65;
+      room.dispose();
+      pmrem.dispose();
       // Enable tone mapping for better visual quality
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.0;
@@ -122,7 +195,6 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
 
       const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.8);
       dirLight1.position.set(200, 300, 200);
-      dirLight1.castShadow = true;
       scene.add(dirLight1);
 
       const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.4);
@@ -140,15 +212,20 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
         renderer.render(scene, camera);
       };
       animate();
+      return () => lighting.dispose();
     }, []);
 
     // Handle resize
     useEffect(() => {
       const handleResize = () => {
-        if (!containerRef.current || !rendererRef.current || !cameraRef.current) return;
+        if (!containerRef.current || !rendererRef.current || !cameraRef.current)
+          return;
         const rect = containerRef.current.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) return;
+        const oldAspect = cameraRef.current.aspect;
         cameraRef.current.aspect = rect.width / rect.height;
+        if (Math.min(1, oldAspect) !== Math.min(1, cameraRef.current.aspect))
+          fit();
         cameraRef.current.updateProjectionMatrix();
         rendererRef.current.setSize(rect.width, rect.height);
       };
@@ -168,53 +245,56 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
         window.removeEventListener("resize", handleResize);
         resizeObserver?.disconnect();
       };
-    }, []);
+    }, [fit]);
 
     // Init scene
     useEffect(() => {
-      initScene();
+      const disposeLighting = initScene();
       return () => {
         cancelAnimationFrame(animFrameRef.current);
-        if (rendererRef.current && containerRef.current) {
-          containerRef.current.removeChild(rendererRef.current.domElement);
-          rendererRef.current.dispose();
-        }
+        disposeLighting?.();
+        controlsRef.current?.dispose();
+        const grid = sceneRef.current?.getObjectByName("floor") as
+          THREE.GridHelper | undefined;
+        grid?.dispose();
+        rendererRef.current?.domElement.remove();
+        rendererRef.current?.dispose();
       };
     }, [initScene]);
 
     // Load mesh data
     useEffect(() => {
-      if (!meshData || !sceneRef.current || !cameraRef.current || !controlsRef.current) return;
+      if (
+        !meshData ||
+        !sceneRef.current ||
+        !cameraRef.current ||
+        !controlsRef.current
+      )
+        return;
 
       const scene = sceneRef.current;
       const camera = cameraRef.current;
       const controls = controlsRef.current;
 
-      // Remove old meshes (keep grid, axes, lights)
-      const toRemove: THREE.Object3D[] = [];
-      scene.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          toRemove.push(child);
-        }
-      });
-      toRemove.forEach((obj) => {
-        scene.remove(obj);
-        if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
-      });
-
       const group = new THREE.Group();
 
-      meshData.meshes.forEach((meshItem) => {
+      meshData.meshes.forEach(meshItem => {
         const geometry = new THREE.BufferGeometry();
 
         // Position
         const positions = new Float32Array(meshItem.attributes.position.array);
-        geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute(
+          "position",
+          new THREE.BufferAttribute(positions, 3)
+        );
 
         // Normal
         if (meshItem.attributes.normal) {
           const normals = new Float32Array(meshItem.attributes.normal.array);
-          geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+          geometry.setAttribute(
+            "normal",
+            new THREE.BufferAttribute(normals, 3)
+          );
         } else {
           geometry.computeVertexNormals();
         }
@@ -226,37 +306,151 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
         }
 
         // Material - use MeshStandardMaterial for better quality with PBR
-        let color = 0x6699cc;
+        let color = 0xa5b6d0;
         if (meshItem.color && meshItem.color.length === 3) {
-          color = new THREE.Color(meshItem.color[0], meshItem.color[1], meshItem.color[2]).getHex();
+          color = new THREE.Color(
+            meshItem.color[0],
+            meshItem.color[1],
+            meshItem.color[2]
+          ).getHex();
         }
 
         const material = new THREE.MeshStandardMaterial({
           color,
-          metalness: 0.1,
-          roughness: 0.6,
+          metalness: 0.48,
+          roughness: 0.32,
           side: THREE.DoubleSide,
           flatShading: false,
         });
 
         const mesh = new THREE.Mesh(geometry, material);
+        mesh.userData.originalColor = color;
+        parts.current.push(mesh);
         group.add(mesh);
       });
 
       scene.add(group);
 
-      // Fit camera to model
-      const box = new THREE.Box3().setFromObject(group);
-      const center = box.getCenter(new THREE.Vector3());
-      const size = box.getSize(new THREE.Vector3());
-      const maxDim = Math.max(size.x, size.y, size.z);
-      const distance = maxDim * 1.8;
-
-      camera.position.set(center.x + distance * 0.6, center.y + distance * 0.5, center.z + distance * 0.6);
-      camera.lookAt(center);
-      controls.target.copy(center);
-      controls.update();
+      bounds.current.setFromObject(group);
+      return () => {
+        scene.remove(group);
+        for (const part of parts.current) {
+          part.geometry.dispose();
+          part.material.dispose();
+        }
+        parts.current = [];
+      };
     }, [meshData]);
+
+    useEffect(() => {
+      parts.current.forEach((part, i) => {
+        part.visible = !hidden?.has(i);
+        part.material.color.setHex(
+          selection === i ? 0x146cff : part.userData.originalColor
+        );
+      });
+    }, [meshData, selection, hidden]);
+
+    useEffect(() => {
+      const box = bounds.current;
+      const center = box.getCenter(new THREE.Vector3());
+      for (const part of parts.current) {
+        if (exploded && part.geometry.boundingBox) {
+          part.geometry.boundingBox
+            .getCenter(part.position)
+            .sub(center)
+            .multiplyScalar(0.6);
+        } else {
+          part.position.set(0, 0, 0);
+        }
+      }
+      fit();
+    }, [meshData, exploded, fit]);
+
+    useEffect(() => {
+      const box = bounds.current;
+      const planes =
+        section == null
+          ? []
+          : [
+              new THREE.Plane(
+                new THREE.Vector3(-1, 0, 0),
+                THREE.MathUtils.lerp(box.min.x, box.max.x, section / 100)
+              ),
+            ];
+      for (const part of parts.current) part.material.clippingPlanes = planes;
+    }, [meshData, section]);
+
+    // Pick actual mesh surfaces. Keep annotation geometry out of the part list.
+    useEffect(() => {
+      const scene = sceneRef.current;
+      const camera = cameraRef.current;
+      const canvas = rendererRef.current?.domElement;
+      onDistance?.(null);
+      if (!measuring || !scene || !camera || !canvas) return;
+      const ray = new THREE.Raycaster();
+      const points: THREE.Vector3[] = [];
+      const geometry = new THREE.BufferGeometry();
+      const markers = new THREE.Points(
+        geometry,
+        new THREE.PointsMaterial({
+          color: 0xff8420,
+          size: 10,
+          sizeAttenuation: false,
+          depthTest: false,
+        })
+      );
+      const line = new THREE.Line(
+        geometry,
+        new THREE.LineBasicMaterial({
+          color: 0xff8420,
+          depthTest: false,
+        })
+      );
+      line.renderOrder = markers.renderOrder = 10;
+      const start = new THREE.Vector2();
+      const down = (e: PointerEvent) => start.set(e.clientX, e.clientY);
+      const up = (e: PointerEvent) => {
+        if (
+          e.button !== 0 ||
+          start.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4
+        )
+          return;
+        const rect = canvas.getBoundingClientRect();
+        ray.setFromCamera(
+          new THREE.Vector2(
+            (2 * (e.clientX - rect.left)) / rect.width - 1,
+            1 - (2 * (e.clientY - rect.top)) / rect.height
+          ),
+          camera
+        );
+        const hit = ray.intersectObjects(
+          parts.current.filter(part => part.visible),
+          false
+        )[0];
+        if (!hit) return;
+        if (points.length === 2) points.length = 0;
+        points.push(hit.point);
+        geometry.setFromPoints(
+          points.length === 1 ? [hit.point, hit.point] : points
+        );
+        geometry.computeBoundingSphere();
+        scene.add(markers, line);
+        onDistance?.(
+          points.length === 2 ? points[0].distanceTo(points[1]) : null
+        );
+      };
+      canvas.addEventListener("pointerdown", down);
+      canvas.addEventListener("pointerup", up);
+      return () => {
+        canvas.removeEventListener("pointerdown", down);
+        canvas.removeEventListener("pointerup", up);
+        scene.remove(markers, line);
+        geometry.dispose();
+        markers.material.dispose();
+        line.material.dispose();
+      };
+    }, [meshData, hidden, measuring, onDistance]);
 
     return (
       <div
