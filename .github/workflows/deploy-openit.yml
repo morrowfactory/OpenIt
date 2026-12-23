@@ -11,6 +11,10 @@ on:
         description: "仅核对当前进程、版本与上次恢复结果，不上传或安装"
         type: boolean
         default: false
+      cargo_only:
+        description: "仅发布 Cargo 静态页面与求解器，不更改或重启后端"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,6 +32,7 @@ jobs:
     env:
       RELEASE_SHA: ${{ inputs.release_sha }}
       RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
+      SCOPE: ${{ inputs.cargo_only && 'cargo' || 'site' }}
 
     steps:
       - name: Validate release SHA input
@@ -93,11 +98,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          cp -a dist release/
-          cp -a scripts release/
-          cp package.json pnpm-lock.yaml pnpm-workspace.yaml ecosystem.config.cjs README.md LICENSE DEPLOYMENT.md release/
-          if [[ -d patches ]]; then cp -a patches release/; fi
-          if [[ -d cargo ]]; then cp -a cargo release/; fi
+          if [[ "$SCOPE" == cargo ]]; then
+            mkdir release/cargo release/scripts
+            cp -a cargo/index.html cargo/assets cargo/solver release/cargo/
+            cp scripts/cargo-release-check.mjs release/scripts/
+          else
+            cp -a dist scripts cargo release/
+            cp package.json pnpm-lock.yaml pnpm-workspace.yaml ecosystem.config.cjs README.md LICENSE DEPLOYMENT.md release/
+            if [[ -d patches ]]; then cp -a patches release/; fi
+          fi
           node scripts/cargo-release-check.mjs manifest release "$RELEASE_SHA"
           node scripts/cargo-release-check.mjs verify-local release "$RELEASE_SHA"
           tar -C release -czf "openit-$RELEASE_SHA-$RUN_KEY.tar.gz" .
@@ -131,7 +140,7 @@ jobs:
           test "$(git rev-parse origin/main)" = "$RELEASE_SHA"
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
             -i ~/.ssh/openit_deploy -p "$OPENIT_DEPLOY_PORT" "$OPENIT_DEPLOY_USER@$OPENIT_DEPLOY_HOST" \
-            "bash -s -- preflight '$RELEASE_SHA' '$RUN_KEY'" < scripts/cargo-release-install.sh
+            "bash -s -- preflight '$RELEASE_SHA' '$RUN_KEY' '$SCOPE'" < scripts/cargo-release-install.sh
 
       - name: Upload release package
         if: ${{ !inputs.check_only }}
@@ -169,7 +178,7 @@ jobs:
           test "$OPENIT_WEB_ROOT" = /www/wwwroot/openit.cc
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
             -i ~/.ssh/openit_deploy -p "$OPENIT_DEPLOY_PORT" "$OPENIT_DEPLOY_USER@$OPENIT_DEPLOY_HOST" \
-            "bash -s -- apply '$RELEASE_SHA' '$RUN_KEY'" < scripts/cargo-release-install.sh
+            "bash -s -- apply '$RELEASE_SHA' '$RUN_KEY' '$SCOPE'" < scripts/cargo-release-install.sh
 
       - name: Verify public HTTPS artifacts and Cargo behavior
         id: acceptance
@@ -196,7 +205,7 @@ jobs:
           test "$OPENIT_WEB_ROOT" = /www/wwwroot/openit.cc
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
             -i ~/.ssh/openit_deploy -p "$OPENIT_DEPLOY_PORT" "$OPENIT_DEPLOY_USER@$OPENIT_DEPLOY_HOST" \
-            "bash -s -- finalize '$RELEASE_SHA' '$RUN_KEY'" < scripts/cargo-release-install.sh
+            "bash -s -- finalize '$RELEASE_SHA' '$RUN_KEY' '$SCOPE'" < scripts/cargo-release-install.sh
 
       - name: Retain latest three accepted releases and remove this upload
         id: cleanup
@@ -213,7 +222,7 @@ jobs:
           test "$OPENIT_WEB_ROOT" = /www/wwwroot/openit.cc
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
             -i ~/.ssh/openit_deploy -p "$OPENIT_DEPLOY_PORT" "$OPENIT_DEPLOY_USER@$OPENIT_DEPLOY_HOST" \
-            "bash -s -- cleanup '$RELEASE_SHA' '$RUN_KEY'" < scripts/cargo-release-install.sh
+            "bash -s -- cleanup '$RELEASE_SHA' '$RUN_KEY' '$SCOPE'" < scripts/cargo-release-install.sh
 
       - name: Restore previous code after installation or acceptance failure
         if: ${{ always() && (steps.install.outcome == 'success' || steps.install.outcome == 'failure' || steps.install.outcome == 'cancelled') && steps.finalize.outcome != 'success' }}
@@ -228,7 +237,7 @@ jobs:
           test "$OPENIT_WEB_ROOT" = /www/wwwroot/openit.cc
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
             -i ~/.ssh/openit_deploy -p "$OPENIT_DEPLOY_PORT" "$OPENIT_DEPLOY_USER@$OPENIT_DEPLOY_HOST" \
-            "bash -s -- rollback '$RELEASE_SHA' '$RUN_KEY'" < scripts/cargo-release-install.sh
+            "bash -s -- rollback '$RELEASE_SHA' '$RUN_KEY' '$SCOPE'" < scripts/cargo-release-install.sh
 
       - name: Inventory retained release artifacts
         if: ${{ always() && steps.ssh.outcome == 'success' && steps.install.outcome != 'skipped' }}
@@ -244,4 +253,4 @@ jobs:
           test "$OPENIT_WEB_ROOT" = /www/wwwroot/openit.cc
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
             -i ~/.ssh/openit_deploy -p "$OPENIT_DEPLOY_PORT" "$OPENIT_DEPLOY_USER@$OPENIT_DEPLOY_HOST" \
-            "bash -s -- inventory '$RELEASE_SHA' '$RUN_KEY'" < scripts/cargo-release-install.sh
+            "bash -s -- inventory '$RELEASE_SHA' '$RUN_KEY' '$SCOPE'" < scripts/cargo-release-install.sh

@@ -57,6 +57,54 @@ test('viewer bundle no longer contains an obsolete second packing algorithm', ()
   assert.match(source, /window\.cargoViewer/);
 });
 
+test('旧服务只凭短网址 s 恢复全部托盘条件，拒绝非法策略后缀', async () => {
+  const script = html.slice(html.indexOf('const linkGoals='), html.indexOf('function applyCargoSnapshot'));
+  const window = { location:{ href:'https://example.test/cargo/?s=old&p=stale' } };
+  let stored;
+  const { save, restore } = new Script(script + '\n({save:persistCargoSnapshot,restore:restorePalletLink})')
+    .runInNewContext({ URL, window, document:{getElementById:()=>({})}, showCargoSnapshotLink(){},
+      history:{replaceState:(_, __, url)=>window.location.href=url.href},
+      fetch:async (_, request)=>{
+        stored=JSON.parse(request.body);
+        const { l,w }=stored.pallet;
+        stored.pallet={l,w}; // 模拟旧服务仅保存已有托盘字段
+        return {ok:true,json:async()=>({id:'abcdefghijkl'})};
+      } });
+  const snapshot={mode:'pallet',optimizationGoal:'proportional',
+    pallet:{l:1200,w:1000,edgeMm:4,toleranceMm:2,forkEntry:'long',maxTopKg:162.5,allowStack:true,conservative:true},
+    result:{search:{strategy:'pallet-proportional'}}};
+  await save(snapshot);
+  assert.equal(stored.optimizationGoal,'complete-order');
+  assert.equal(snapshot.optimizationGoal,'proportional');
+  assert.equal(new URL(window.location.href).search,'?s=abcdefghijkl');
+  assert.equal(stored.result.search.strategy,'pallet-proportional|p=1123_4_2_162.5');
+  for(const bad of ['', '1123|p=1123','1000','2123','1523','1133','1124','1123_500','1123_0_10001','1123_0_0_100001','1123_0_0_NaN']) {
+    const unsafe=structuredClone(stored);
+    unsafe.result.search.strategy='pallet-proportional|p='+bad;
+    assert.throws(()=>restore(unsafe),/托盘参数无效/);
+  }
+  restore(stored);
+  assert.deepEqual(stored,snapshot);
+  for(const goal of ['complete-order','max-count','group-sku','min-mixed']){
+    const input={...snapshot,optimizationGoal:goal,pallet:{...snapshot.pallet,maxTopKg:0}};
+    await save(input);
+    restore(stored);
+    assert.deepEqual(stored,input);
+  }
+  await save({...snapshot,pallet:{l:1200,w:1000},optimizationGoal:'complete-order'});
+  assert.equal(new URL(window.location.href).search,'?s=abcdefghijkl');
+  assert.equal(stored.result.search.strategy,snapshot.result.search.strategy);
+  assert.doesNotThrow(()=>restore(stored));
+  const legacy={...snapshot,optimizationGoal:'volume',result:null};
+  const original=structuredClone(legacy);
+  restore(legacy);
+  assert.deepEqual(legacy,original);
+  await save(snapshot);
+  await save({...snapshot,mode:'loose',optimizationGoal:'volume'});
+  assert.equal(new URL(window.location.href).search,'?s=abcdefghijkl');
+  assert.equal(stored.optimizationGoal,'volume');
+});
+
 test('async calculation freezes inputs and saves its captured configuration', () => {
   assert.match(html, /locked\.forEach\(\(\[element\]\)=>element\.disabled=true\)/);
   assert.match(html, /persistCargoSnapshot\(\{\.\.\.snapshot,result:window\.latestCargoAudit\}\)/);

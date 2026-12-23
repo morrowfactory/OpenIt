@@ -56,9 +56,17 @@ Only after public acceptance succeeds does a final local hash/health check atomi
 
 After an accepted release, the workflow removes that run's exact uploaded package, checksum and archive-inspection sidecars. It then retains the three most recent accepted release transactions: the active version and two verified rollback versions. Older accepted backup directories and their matching staged-release directories are removed only after the current `.deploy-sha` and current `accepted` marker agree. Directory names must match the fixed `<40-character-sha>-<run-id>-<attempt>` format, and symlinked or irregular paths stop cleanup rather than broadening its scope. Failed, interrupted or unaccepted run directories remain available for diagnosis and are not counted as accepted versions. Cleanup is best-effort after finalization, so a cleanup error does not roll back an already accepted healthy release; the following inventory step exposes the retained counts and sizes. Do not apply the unrelated database backup's 14-day SQL retention to these artifacts.
 
+## Cargo 独立发布
+
+当装柜页面和求解器兼容在役快照接口时，可在同一个工作流选择 `cargo_only`。仍须核对最新主线提交、完整构建、检查备份、两个域名的文件哈希和求解行为。上传范围仅含 `cargo/index.html`、`cargo/assets`、`cargo/solver`、生成的 `cargo/release.json` 和只在暂存区执行的校验脚本。生产只交换 `cargo` 目录，失败时只恢复该目录。全站服务、进程管理器及 `.deploy-sha` 均不改动。
+
+以 `cargo/release.json` 的提交号和对应发布事务的 `accepted` 标记共同确认 Cargo 版本。独立发布记录对应的全站提交和前一版 Cargo 提交。清理沿用三版上限，保留本次已验收事务、在役全站版本和最近的其他已验收事务。失败或中断的记录继续保留供排查。
+
+旧版快照接口不识别新增托盘优化目标。页面将非默认设置编码为 `result.search.strategy` 的版本化后缀，复算前校验并还原，网址保持单一 `s` 短码。新增后端校验须随全站发行，独立发布不包含后端改动。
+
 ## Read-only preflight
 
-The deployment workflow checks the accepted local manifest, restored file inventory for interrupted exchanges against the same base, and the local OpenIt listener before upload. It does not use a PM2 command for discovery. Set `check_only` to run these checks without uploading, installing, marking a release, restarting or cleaning production. A mismatched runtime fails the check before any code exchange.
+The deployment workflow checks the accepted local manifest, restored file inventory for interrupted exchanges against the same base, and local OpenIt health before upload. Full-site releases additionally require matching PM2 ownership of the listener. Set `check_only` to run these checks without uploading, installing, marking a release, restarting or cleaning production. An unrecognized process manager blocks full-site releases. Do not assume that PM2 is running or start a second copy of the server.
 
 ## Manual Restart
 
