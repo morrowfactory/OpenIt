@@ -1,8 +1,8 @@
-import { allowedOrientations, normalizeInput, solveBaseline } from './core.js?v=pallet-1';
-import { validateResult } from './validation.js?v=pallet-1';
-import { comparePlans, searchPlans } from './search.js?v=pallet-1';
-import { diagnoseOperations } from './operations.js?v=pallet-1';
-import { planningInput, deckLayouts } from './pallet-search.js?v=pallet-1';
+import { allowedOrientations, normalizeInput, solveBaseline } from './core.js?v=pallet-2';
+import { validateResult } from './validation.js?v=pallet-2';
+import { comparePlans, searchPlans } from './search.js?v=pallet-2';
+import { diagnoseOperations } from './operations.js?v=pallet-2';
+import { planningInput, deckLayouts } from './pallet-search.js?v=pallet-2';
 
 // Only a single-box proof is a hard "cannot fit" diagnosis. A failed heuristic
 // is not evidence that the remaining order is physically impossible.
@@ -23,7 +23,7 @@ export function explainUnloaded(input, result) {
         !orientations.some(box => box.widthMm <= input.container.doorWidthMm && box.heightMm <= input.container.doorHeightMm)) {
       reasonCode = 'SINGLE_BOX_DOOR';
       reason = '单箱所有允许运输朝向均无法通过输入的柜门净宽和净高。';
-    } else if (input.mode === 'pallet' && input.pallet?.qty === 0) {
+    } else if (input.mode === 'pallet' && input.pallet?.qty === 0 && !input.pallet.alternatives?.some(t=>t.qty)) {
       reasonCode = 'NO_PALLETS';
       reason = '可用托盘数量为 0。';
     } else if (input.mode === 'pallet') {
@@ -40,7 +40,7 @@ export function explainUnloaded(input, result) {
       } else if (product.weightG > Math.min(p.maxLoadKg ?? 1000,c.kg-(p.emptyWeightKg ?? 0))*1000) {
         reasonCode = 'PALLET_WEIGHT';
         reason = '单箱超过托盘载重或扣除托盘自重后的柜载重。';
-      } else if (result.palletsUsed >= p.qty) {
+      } else if (result.palletsUsed >= p.qty + (p.alternatives??[]).reduce((n,t)=>n+t.qty,0)) {
         reasonCode = 'PALLET_SUPPLY';
         reason = '本方案已用完可用卡板，请同时检查剩余柜位和补充卡板的数量。';
       } else if (p.allowLooseCargo === false) {
@@ -81,11 +81,18 @@ export function assessPlan(input, result) {
   const sceneItems = result.sceneItems.map(item => item.kind === 'cargo'
     ? { ...item, loadSequence: sequenceByPlacement.get(cargoIndex++) ?? item.loadSequence }
     : { ...item, palletId:item.id, loadSequence:byPallet.get(item.id) });
+  const metrics = {...result.metrics};
+  if (input.mode === 'pallet') {
+    const volume = input.products.reduce((v,b,i)=>v + audit.loadedByProduct[i]*(b.originalVolumeMm3 ?? b.l*b.w*b.h),0);
+    const c = input.container;
+    metrics.loadedVolumeMm3 = volume;
+    metrics.volumeRatio = volume / (c.l*c.w*c.h*(c.quantity??1));
+  }
   return {
     ...result, sceneItems, audit, operations, loadingSteps: steps,
     unloaded: explainUnloaded(input, result),
     warnings: warnings.length <= 45 ? warnings : [...warnings.slice(0, 44), `另有 ${warnings.length - 44} 项提醒；完整约束诊断请检查原始审计结果。`],
-    metrics: { ...result.metrics, minimumSupportRatio: audit.minimumSupportRatio,
+    metrics: { ...metrics, minimumSupportRatio: audit.minimumSupportRatio,
       maxInternalGapMm: audit.maxInternalGapMm, oversizedGapCount: audit.oversizedGapCount,
       containerDiagnostics: diagnostics },
   };
@@ -102,7 +109,7 @@ export async function fingerprintLayout(result) {
 
 export async function solvePlan(input, controls = {}) {
   input = planningInput(input);
-  const version = input.mode === 'pallet' ? 'pallet-search/1.0.0' : 'cargo-search/0.9.0';
+  const version = input.mode === 'pallet' ? 'pallet-search/1.1.0' : 'cargo-search/0.9.0';
   const now = controls.now ?? (() => performance.now());
   const started = now(), budgetMs = Math.max(1, Math.min(120000, controls.budgetMs ?? 30000));
   const deadline = Math.min(controls.deadline ?? Infinity, started + budgetMs);

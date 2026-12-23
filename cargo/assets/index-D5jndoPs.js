@@ -16183,6 +16183,7 @@ class Mm {
     pointer = new Lt;
     content = new yi;
     interactive = [];
+    spaceMeshes = [];
     tooltip;
     selection;
     observer;
@@ -16206,8 +16207,10 @@ class Mm {
             s = compactSceneItemsForRendering(e),
             r = [...n, ...s];
         const directionGuides = buildContainerDirectionGuides(this.container, this.containerCount);
+        this.palletScene = e.some(item => item.kind === "pallet");
         for (let a = 0; a < this.containerCount; a += 1) this.addContainer(a), this.addDirectionGuide(directionGuides[a]);
         for (const a of r) this.addItem(a);
+        this.host.dispatchEvent(new CustomEvent("cargoscenechange", { detail: e.length }));
         return this.addGround(), this.setView(this.currentView ?? "3d"), {
             rendered: e.length,
             total: e.length,
@@ -16224,8 +16227,22 @@ class Mm {
             r = this.containerCount * n + Math.max(0, this.containerCount - 1) * .8,
             a = Math.min(1.05, Math.max(.65, e * .075)) + .12,
             o = e + a,
-            c = new F((e - a) / 2, s / 2, r / 2 - n / 2);
+            c = new F((e - a) / 2, s / 2, this.palletScene ? r / 2 : r / 2 - n / 2);
         this.controls.target.copy(c), t === "top" ? this.camera.position.set(c.x, Math.max(o, r) * 1.25, c.z + .001) : t === "side" ? this.camera.position.set(c.x, c.y, c.z + Math.max(o, s) * 1.15) : this.camera.position.set(c.x + o * .22, Math.max(s * 2.8, 7), r + Math.max(o * .8, n * 3.2, 8)), this.camera.near = .01, this.camera.far = 200, this.camera.updateProjectionMatrix(), this.controls.update()
+        if (this.palletScene) {
+            // Keep door-side gaps visible even in a tall, narrow preview pane.
+            this.resize();
+            this.camera.updateMatrixWorld();
+            const halfHeight = Math.tan(this.camera.fov * Math.PI / 360) * .92;
+            let extra = 0;
+            for (const x of [-a, e + .18]) for (const y of [0, s]) for (const z of [0, r]) {
+                const corner = new F(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
+                extra = Math.max(extra, corner.z + Math.max(Math.abs(corner.x) / this.camera.aspect, Math.abs(corner.y)) / halfHeight)
+            }
+            const position = this.camera.position;
+            position.sub(c).setLength(position.length() + extra).add(c);
+            this.controls.update()
+        }
     }
     addContainer(t) {
         const e = this.container.l * Ee,
@@ -16377,9 +16394,56 @@ class Mm {
     containerOffset(t) {
         return t * (this.container.w * Ee + .8)
     }
+    showPalletSpaces(regions = []) {
+        for (const mesh of this.spaceMeshes) {
+            this.content.remove(mesh);
+            mesh.geometry.dispose();
+            mesh.material.dispose()
+        }
+        this.spaceMeshes.length = 0;
+        if (this.selected?.kind) this.selected = null, this.selection.classList.add("hidden");
+        if (this.hovered?.kind) this.onPointerLeave();
+        if (!regions.length) return;
+
+        // One draw call per colour. Each cube keeps its own triangle range for picking.
+        const groups = new Map;
+        for (const region of regions) {
+            if (!groups.has(region.color)) groups.set(region.color, []);
+            groups.get(region.color).push(region)
+        }
+        const cube = new kn(1, 1, 1), unit = cube.toNonIndexed();
+        const vertices = unit.getAttribute("position").array;
+        for (const [color, group] of groups) {
+            const positions = new Float32Array(group.length * vertices.length);
+            let i = 0;
+            for (const { x, y, z, l, w, h, containerIndex } of group) {
+                const offset = this.containerOffset(containerIndex);
+                for (let j = 0; j < vertices.length; j += 3) {
+                    positions[i++] = (x + (.5 + vertices[j]) * l) * Ee;
+                    positions[i++] = (z + (.5 + vertices[j + 1]) * h) * Ee;
+                    positions[i++] = offset + (y + (.5 + vertices[j + 2]) * w) * Ee
+                }
+            }
+            const geometry = new un;
+            geometry.setAttribute("position", new Ze(positions, 3));
+            const mesh = new ze(geometry, new Ko({ color, transparent: true, opacity: .23, depthWrite: false }));
+            mesh.userData.regionAt = face => group[Math.floor(face / (vertices.length / 9))];
+            this.content.add(mesh);
+            this.spaceMeshes.push(mesh)
+        }
+        cube.dispose();
+        unit.dispose()
+    }
     pick(t) {
         const e = this.renderer.domElement.getBoundingClientRect();
-        return this.pointer.set((t.clientX - e.left) / e.width * 2 - 1, -((t.clientY - e.top) / e.height) * 2 + 1), this.raycaster.setFromCamera(this.pointer, this.camera), this.raycaster.intersectObjects(this.interactive, !1)[0]?.object ?? null
+        this.pointer.set((t.clientX - e.left) / e.width * 2 - 1, -((t.clientY - e.top) / e.height) * 2 + 1);
+        this.raycaster.setFromCamera(this.pointer, this.camera);
+        const item = this.raycaster.intersectObjects(this.interactive, false)[0];
+        if (!t.shiftKey && this.spaceMeshes.length) {
+            const hit = this.raycaster.intersectObjects(this.spaceMeshes, false)[0];
+            if (hit && (!item || hit.distance < item.distance)) return hit.object.userData.regionAt(hit.faceIndex)
+        }
+        return item?.object ?? null
     }
     onPointerMove = t => {
         const e = this.pick(t);
@@ -16387,7 +16451,9 @@ class Mm {
             this.tooltip.classList.add("hidden");
             return
         }
-        this.tooltip.innerHTML = Co(e.userData.sceneItem), this.tooltip.style.left = `${t.offsetX+14}px`, this.tooltip.style.top = `${t.offsetY+14}px`, this.tooltip.classList.remove("hidden")
+        if (e.kind) this.tooltip.textContent = e.label;
+        else this.tooltip.innerHTML = Co(e.userData.sceneItem);
+        this.tooltip.style.left = `${t.offsetX+14}px`, this.tooltip.style.top = `${t.offsetY+14}px`, this.tooltip.classList.remove("hidden")
     };
     onPointerLeave = () => {
         this.hovered !== this.selected && this.setEmissive(this.hovered, 0), this.hovered = null, this.tooltip.classList.add("hidden")
@@ -16395,6 +16461,13 @@ class Mm {
     onClick = t => {
         if (this.selected && this.setEmissive(this.selected, 0), this.selected = this.pick(t), !this.selected) {
             this.selection.classList.add("hidden");
+            return
+        }
+        if (this.selected.kind) {
+            const label = document.createElement("span");
+            label.textContent = this.selected.label;
+            this.selection.replaceChildren(label, this.selected.detail);
+            this.selection.classList.remove("hidden");
             return
         }
         this.setEmissive(this.selected, 6245655), this.selection.innerHTML = `<span>已选中</span>${Co(this.selected.userData.sceneItem)}`, this.selection.classList.remove("hidden")
@@ -16406,6 +16479,7 @@ class Mm {
         n instanceof ms && n.emissive.setHex(e)
     }
     clearContent() {
+        this.showPalletSpaces();
         this.selected = null, this.hovered = null, this.selection.classList.add("hidden"), this.tooltip.classList.add("hidden"), this.interactive.length = 0, this.directionLabels.forEach(t => t.element.remove()), this.directionLabels.length = 0;
         for (const t of [...this.content.children]) {
             this.content.remove(t);
@@ -16430,6 +16504,7 @@ if (!hl) throw new Error("缺少 #scene 三维视图容器");
 const Zr = new Mm(hl);
 window.cargoViewer = {
     render: i => Zr.setData(i),
+    showPalletSpaces: regions => Zr.showPalletSpaces(regions),
     highlightPallet(id) {
         for (const mesh of Zr.interactive) {
             const item = mesh.userData.sceneItem;

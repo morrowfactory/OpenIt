@@ -1,9 +1,12 @@
-import { normalizeInput, toBrowserResult } from './core.js?v=pallet-1';
-import { allocatePatterns, palletPatterns } from './pallet-patterns.js?v=pallet-1';
+import { normalizeInput, toBrowserResult } from './core.js?v=pallet-2';
+import { allocatePatterns, balancedMerit, palletPatterns } from './pallet-patterns.js?v=pallet-2';
+import { deckLayouts } from './pallet-layout.js?v=pallet-2';
+export { deckLayouts };
 
 const EPS = 1e-6;
 const sum = a => a.reduce((s, n) => s + n, 0);
-const fit = (length, side, gap) => Math.floor((length + gap + EPS) / (side + gap));
+const inventory = p => [p, ...(p.alternatives ?? [])].map(t => t.qty ?? Infinity);
+const usableVolume = b => b.originalVolumeMm3 ?? b.l * b.w * b.h;
 
 export function planningInput(input) {
   if (input.mode !== 'pallet') return input;
@@ -20,51 +23,13 @@ export function planningInput(input) {
     },
     products: input.products.map(b => ({
       ...b,
+      originalVolumeMm3: usableVolume(b),
       l: b.l + extra,
       w: b.w + extra,
       h: b.h + extra,
       side: p.conservative ? false : b.side,
     })),
   };
-}
-
-// A lane can use either deck orientation. Entry is evaluated on the final
-// short/long face, independently of each carton's rotation permission.
-export function deckLayouts({ pallet: p, container: c }) {
-  const gap = p.gap ?? 50;
-  const choices = [
-    [p.l, p.w],
-    [p.w, p.l],
-  ].map(([l, w], r) => ({ l, w, rotated: !!r, n: fit(c.l, l, gap) }));
-  const layouts = [];
-  const valid = d =>
-    d.w <= Math.min(c.w, c.doorWidthMm ?? Infinity) &&
-    d.n > 0 &&
-    (p.forkEntry !== 'short' || d.w <= d.l) &&
-    (p.forkEntry !== 'long' || d.w >= d.l);
-  const [a, b] = choices,
-    limit = Math.min(2000, p.qty ?? 2000);
-  const maxA = valid(a) ? Math.min(limit, fit(c.w, a.w, gap)) : 0;
-  for (let i = 0; i <= maxA; i++) {
-    const j = valid(b) && p.l !== p.w ? Math.min(limit - i, fit(c.w - i * (a.w + gap), b.w, gap)) : 0;
-    if ((!i && !j) || (i && !j && i < maxA)) continue;
-    layouts.push({ i, j, capacity: i * a.n + j * b.n, width: i * (a.w + gap) + j * (b.w + gap) - gap });
-  }
-  if (maxA && !layouts.some(o => o.i === maxA && !o.j))
-    layouts.push({ i: maxA, j: 0, capacity: maxA * a.n, width: maxA * (a.w + gap) - gap });
-  layouts.sort((x, y) => y.capacity - x.capacity || y.width - x.width);
-  const selected = layouts.filter((layout, i) => i < 4 || !layout.i || !layout.j);
-  return selected.map(({ i, j, width }) => {
-    const lanes = [...Array(i).fill(a), ...Array(j).fill(b)],
-      slots = [];
-    let y = (c.w - width) / 2;
-    for (const lane of lanes) {
-      for (let k = 0; k < Math.min(lane.n, limit) && slots.length < 4000; k++)
-        slots.push({ ...lane, x: k * (lane.l + gap), y, z: 0 });
-      y += lane.w + gap;
-    }
-    return slots.sort((s, t) => s.x - t.x || s.y - t.y);
-  });
 }
 
 function materialize(input, products, slot, selection, left, budget, ci, id, room) {
@@ -84,12 +49,18 @@ function materialize(input, products, slot, selection, left, budget, ci, id, roo
   for (const col of selection.columns) {
     const { i, o } = col,
       g = products[i].weightG;
-    const n = Math.min(room, layerLimit, col.n, remaining[i], g ? Math.floor((budget - weight + EPS) / g) : Infinity);
+    const n = Math.min(
+      room,
+      layerLimit,
+      col.n,
+      remaining[i],
+      g ? Math.floor((budget - weight + EPS) / g) : Infinity
+    );
     if (n < 1) continue;
     room -= n;
     remaining[i] -= n;
     weight += n * g;
-    height = Math.max(height, h + n * o.heightMm);
+    height = Math.max(height, h + (col.z ?? 0) + n * o.heightMm);
     columns.push({ ...col, n });
   }
   if (!columns.length) return;
@@ -97,7 +68,7 @@ function materialize(input, products, slot, selection, left, budget, ci, id, roo
   const y0 = slot.y + (slot.w - Math.max(...columns.map(t => t.y + t.o.widthMm))) / 2;
   const priorityGroup = products[columns[0].i].priorityGroup,
     boxes = [];
-  for (const { i, x, y, n, o } of columns) {
+  for (const { i, x, y, n, o, z = 0 } of columns) {
     left[i] -= n;
     for (let level = 0; level < n; level++)
       boxes.push({
@@ -108,7 +79,7 @@ function materialize(input, products, slot, selection, left, budget, ci, id, roo
         containerIndex: ci,
         x: x0 + x,
         y: y0 + y,
-        z: slot.z + h + level * o.heightMm,
+        z: slot.z + h + z + level * o.heightMm,
         orientation: o,
       });
   }
@@ -128,8 +99,8 @@ function materialize(input, products, slot, selection, left, budget, ci, id, roo
     priorityGroup,
     minimumGapMm: p.gap ?? 50,
     rotated: slot.rotated,
-    palletTypeId: 'browser-pallet',
-    palletTypeIndex: 0,
+    palletTypeId: slot.typeIndex ? 'browser-pallet-' + slot.typeIndex : 'browser-pallet',
+    palletTypeIndex: slot.typeIndex,
   };
   return { deck, boxes, columns };
 }
@@ -137,7 +108,13 @@ function materialize(input, products, slot, selection, left, budget, ci, id, roo
 function upperSlot(input, products, slot, unit) {
   const { pallet: p, container: c } = input,
     { deck, columns } = unit;
-  if (!p.allowStack || p.edgeMm || ![p.maxLoadKg, p.maxTopKg, p.emptyWeightKg].every(Number.isFinite)) return;
+  if (
+    !p.allowStack ||
+    p.edgeMm ||
+    columns.some(col => col.z) ||
+    ![p.maxLoadKg, p.maxTopKg, p.emptyWeightKg].every(Number.isFinite)
+  )
+    return;
   const z = deck.totalHeightMm,
     area = slot.w * slot.l;
   if (
@@ -185,19 +162,56 @@ function centerLoad(boxes, decks, products, c) {
   }
 }
 
-function construct(input, products, layout, goal, stack, patterns, stopped) {
+function construct(input, products, layout, goal, stack, patterns, stopped, joint) {
   const { container: c, pallet: p } = input,
     left = products.map(b => b.quantity),
     decks = [],
     boxes = [];
   const groups = [...new Set(products.map(b => b.priorityGroup))].sort((a, b) => a - b);
-  const limit = p.qty ?? Infinity,
+  const stock = inventory(p),
+    limit = sum(stock),
     warnings = [];
   const batchLimit = 10000;
+  const nextLayout = remaining => {
+    if (remaining.length === 1) return layout;
+    const rest = {
+      ...p,
+      qty: remaining[0],
+      alternatives: p.alternatives.map((t, i) => ({ ...t, qty: remaining[i + 1] })),
+    };
+    return deckLayouts({ ...input, pallet: rest })[0] ?? [];
+  };
+  // Joint search keeps a single inventory frontier across cabinet boundaries.
+  // The alternative per-cabinet search also handles priority walls and upper decks.
+  let coordinated;
+  if (joint) {
+    const slots = [],
+      reserved = stock.slice();
+    for (let ci = 0; ci < c.quantity && slots.length < limit && !stopped(); ci++) {
+      const before = slots.length;
+      for (const slot of ci ? nextLayout(reserved) : layout) {
+        if (!reserved[slot.typeIndex]) continue;
+        const choices = patterns(slot, groups[0], false, false);
+        if (choices.length) {
+          slots.push({ slot, ci, choices });
+          reserved[slot.typeIndex]--;
+        }
+      }
+      if (slots.length === before) break;
+    }
+    coordinated = allocatePatterns(
+      input,
+      slots.map(s => s.choices),
+      left,
+      goal,
+      limit,
+      stopped
+    ).map(({ index, selection }) => ({ ...slots[index], selection }));
+  }
   for (let ci = 0; ci < c.quantity && decks.length < limit && left.some(Boolean) && !stopped(); ci++) {
     const first = decks.length,
       firstBox = boxes.length;
-    let available = layout,
+    let available = ci && !coordinated ? nextLayout(stock) : layout,
       payload = c.kg * 1000;
     for (const group of groups) {
       if (stopped() || !available.length || decks.length >= limit) break;
@@ -208,20 +222,26 @@ function construct(input, products, layout, goal, stack, patterns, stopped) {
       for (const slots of [available, above]) {
         if (!slots.length || !pending().some(Boolean) || stopped()) break;
         const pure = goal === 'group-sku' || goal === 'min-mixed';
-        const options = slots
-          .map(slot => ({ slot, choices: patterns(slot, group, stack, pure) }))
-          .filter(item => item.choices.length);
-        const path = allocatePatterns(
-          input,
-          options.map(v => v.choices),
-          pending(),
-          goal,
-          limit - decks.length,
-          stopped
-        );
+        const options = coordinated
+          ? coordinated.filter(s => s.ci === ci)
+          : slots
+              .filter(slot => stock[slot.typeIndex] > 0)
+              .map(slot => ({ slot, choices: patterns(slot, group, stack, pure) }))
+              .filter(item => item.choices.length);
+        const path = coordinated
+          ? options.map(({ selection }, index) => ({ index, selection }))
+          : allocatePatterns(
+              input,
+              options.map(v => v.choices),
+              pending(),
+              goal,
+              limit - decks.length,
+              stopped
+            );
         for (const { index: j, selection } of path) {
           if (boxes.length >= batchLimit || stopped()) break;
           const { slot } = options[j];
+          if (!stock[slot.typeIndex]) continue;
           const unit = materialize(
             input,
             products,
@@ -234,6 +254,7 @@ function construct(input, products, layout, goal, stack, patterns, stopped) {
             batchLimit - boxes.length
           );
           if (!unit) continue;
+          stock[slot.typeIndex]--;
           used.add(slot);
           decks.push(unit.deck);
           payload -= unit.deck.totalWeightG;
@@ -257,7 +278,7 @@ function construct(input, products, layout, goal, stack, patterns, stopped) {
       break;
     }
   }
-  const loadedVolumeMm3 = sum(boxes.map(({ orientation: o }) => o.lengthMm * o.widthMm * o.heightMm));
+  const loadedVolumeMm3 = sum(boxes.map(b => usableVolume(input.products[b.productIndex])));
   const loadedWeightG = sum(decks.map(d => d.totalWeightG)),
     containerVolumeMm3 = c.l * c.w * c.h * c.quantity,
     containerPayloadG = c.kg * 1000 * c.quantity;
@@ -296,7 +317,11 @@ export function* palletSearch(input, controls) {
       Math.min(p.maxH ?? p.h, stack && !slot.z ? clearance / 2 : clearance - slot.z) - (p.heightMm ?? 144);
     const maxWeight = Math.min(
       (p.maxLoadKg ?? 1000) * 1000,
-      Math.min(c.kg * 1000, slot.capacity ?? Infinity, ((c.maxFloorLoadKgM2 ?? Infinity) * slot.l * slot.w) / 1000) -
+      Math.min(
+        c.kg * 1000,
+        slot.capacity ?? Infinity,
+        ((c.maxFloorLoadKgM2 ?? Infinity) * slot.l * slot.w) / 1000
+      ) -
         (p.emptyWeightKg ?? 0) * 1000
     );
     const key = [slot.l, slot.w, group, height, maxWeight, slot.maxLayers, pure].join('/');
@@ -309,14 +334,35 @@ export function* palletSearch(input, controls) {
   };
   let attempt = 0;
   const primary = input.optimizationGoal ?? 'complete-order';
-  const goals = new Set([primary, 'max-count', 'group-sku']);
-  if (primary !== 'complete-order') goals.add('proportional');
-  for (const layout of deckLayouts(input)) {
-    for (const goal of goals) {
+  const goals = new Set([primary]);
+  if (!['complete-order', 'balanced-volume'].includes(primary)) goals.add('balanced-volume');
+  if (!['max-volume', 'min-pallets', 'door-space'].includes(primary)) goals.add('max-volume');
+  goals.add('max-count');
+  goals.add('proportional');
+  const layouts = deckLayouts(input);
+  for (const goal of goals) {
+    for (const layout of layouts) {
       for (const stack of p.allowStack && goal === primary ? [false, true] : [false]) {
         if (stopped() || attempt >= (controls.maxAttempts ?? 40)) return;
+        if (
+          !stack &&
+          c.quantity > 1 &&
+          layout.length <= 80 &&
+          products.every(b => b.priorityGroup === products[0].priorityGroup) &&
+          !['group-sku', 'min-mixed'].includes(goal) &&
+          layout === layouts[0]
+        ) {
+          const joint = construct(input, products, layout, goal, false, patterns, stopped, true);
+          yield { type: 'candidate', result: joint, strategy: 'pallet-joint', attempt: ++attempt };
+          if (stopped() || attempt >= (controls.maxAttempts ?? 40)) return;
+        }
         const result = construct(input, products, layout, goal, stack, patterns, stopped);
-        yield { type: 'candidate', result, strategy: stack ? 'pallet-stack' : 'pallet-' + goal, attempt: ++attempt };
+        yield {
+          type: 'candidate',
+          result,
+          strategy: stack ? 'pallet-stack' : 'pallet-' + goal,
+          attempt: ++attempt,
+        };
       }
     }
   }
@@ -343,16 +389,50 @@ export function palletScore(plan, input) {
       d => Math.abs(d.lateralCenterOffsetMm ?? 0) + Math.abs(d.longitudinalCenterOffsetMm ?? 0)
     )
   );
+  const cube = plan.metrics.loadedVolumeMm3 ?? 0;
+  const orderCube = sum(input.products.map(b => usableVolume(b) * b.q));
+  const averageCube = orderCube / Math.max(1, sum(input.products.map(b => b.q)));
+  const occupied = sum(plan.metrics.containerDiagnostics.map(d => d.occupiedLengthMm));
+  const firstVolume = sum(first.map((n, i) => n * usableVolume(input.products[i])));
   const base = [complete, complete ? -used : 0],
-    tail = [-used, -decks.length, initial, sum(first), -mixed, -balance];
+    tail = [
+      -used,
+      -decks.length,
+      balancedMerit(firstVolume, orderCube, initial, sum(first) * averageCube),
+      firstVolume,
+      -mixed,
+      -balance,
+    ];
   switch (input.optimizationGoal) {
+    case 'max-volume':
+      return [...base, cube, ...coverage, ...tail];
+    case 'min-pallets':
+      return [complete, complete ? -decks.length : 0, cube, ...tail];
+    case 'door-space':
+      return [...base, cube, -occupied, ...tail];
+    case 'proportional':
+      return [...base, ...coverage, count, ...tail];
     case 'max-count':
       return [...base, count, sum(first), totals.filter(Boolean).length, ...tail];
     case 'group-sku':
       return [...base, Number(!mixed), count, -mixed, ...tail];
     case 'min-mixed':
       return [...base, Number(count > 0), -mixed, ...coverage, count, ...tail];
+    case 'balanced-volume':
+      return [
+        complete,
+        totals.filter(Boolean).length,
+        balancedMerit(cube, orderCube, coverage[0], count * averageCube),
+        ...coverage,
+        ...tail,
+      ];
     default:
-      return [...base, ...coverage, count, ...tail];
+      return [
+        ...base,
+        totals.filter(Boolean).length,
+        balancedMerit(cube, orderCube, coverage[0], count * averageCube),
+        ...tail,
+        count,
+      ];
   }
 }

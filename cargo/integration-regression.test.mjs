@@ -4,6 +4,8 @@ import test from 'node:test';
 import { Script } from 'node:vm';
 
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+const stockValidation = html.slice(html.indexOf('function palletStockError'), html.indexOf('function palletSafetyFromForm'));
+const linkCodec = html.slice(html.indexOf('const linkGoals='), html.indexOf('function applyCargoSnapshot'));
 
 test('all inline planner scripts parse', () => {
   for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
@@ -49,6 +51,26 @@ test('conservative mode affects the plan without overwriting shared dimensions o
   assert.equal(input().pallet.edgeMm, 15);
   fields.palletEdgeMm = 500;
   assert.throws(input, /留空/);
+  fields.palletEdgeMm = 4;
+  assert.equal(input().pallet.alternatives,undefined);
+  fields.palletAlt1L=1000;
+  assert.throws(input,/附托 1.*长和宽/);
+  fields.palletAlt1W=1200;
+  fields.palletAlt1Qty=2;
+  assert.throws(input,/重复/);
+  fields.palletAlt1W=20;
+  assert.throws(input,/留空/);
+  fields.palletAlt1W=800;
+  fields.palletAlt1Qty=2.5;
+  assert.throws(input,/库存/);
+  fields.palletAlt1Qty=3;
+  fields.palletAlt2L=800;
+  fields.palletAlt2W=1000;
+  fields.palletAlt2Qty=1;
+  assert.throws(input,/重复/);
+  fields.palletAlt2W=1200;
+  const stock=[{l:1000,w:800,qty:3},{l:800,w:1200,qty:1}];
+  for(const f of [input,snapshot])assert.deepEqual(structuredClone(f().pallet.alternatives),stock);
 });
 
 test('viewer bundle no longer contains an obsolete second packing algorithm', () => {
@@ -58,7 +80,7 @@ test('viewer bundle no longer contains an obsolete second packing algorithm', ()
 });
 
 test('旧服务只凭短网址 s 恢复全部托盘条件，拒绝非法策略后缀', async () => {
-  const script = html.slice(html.indexOf('const linkGoals='), html.indexOf('function applyCargoSnapshot'));
+  const script = stockValidation + linkCodec;
   const window = { location:{ href:'https://example.test/cargo/?s=old&p=stale' } };
   let stored;
   const { save, restore } = new Script(script + '\n({save:persistCargoSnapshot,restore:restorePalletLink})')
@@ -78,7 +100,8 @@ test('旧服务只凭短网址 s 恢复全部托盘条件，拒绝非法策略�
   assert.equal(snapshot.optimizationGoal,'proportional');
   assert.equal(new URL(window.location.href).search,'?s=abcdefghijkl');
   assert.equal(stored.result.search.strategy,'pallet-proportional|p=1123_4_2_162.5');
-  for(const bad of ['', '1123|p=1123','1000','2123','1523','1133','1124','1123_500','1123_0_10001','1123_0_0_100001','1123_0_0_NaN']) {
+  for(const bad of ['', '1123|p=1123','1000','2123','1923','1133','1124','1123_500','1123_0_10001','1123_0_0_100001','1123_0_0_NaN',
+    '1123~','1123~00000000000','1123~zzzzzzzzzzz','1123~000a000b001','1123~'+'00xc00m8001'.repeat(3)]) {
     const unsafe=structuredClone(stored);
     unsafe.result.search.strategy='pallet-proportional|p='+bad;
     assert.throws(()=>restore(unsafe),/托盘参数无效/);
@@ -90,6 +113,15 @@ test('旧服务只凭短网址 s 恢复全部托盘条件，拒绝非法策略�
     await save(input);
     restore(stored);
     assert.deepEqual(stored,input);
+  }
+  for(const goal of ['max-volume','balanced-volume','min-pallets','door-space']){
+    const input={...snapshot,optimizationGoal:goal,pallet:{...snapshot.pallet,
+      alternatives:[{l:1200,w:800,qty:6},{l:50000,w:50000,qty:10000}]}};
+    await save(input);
+    assert.equal(new URL(window.location.href).search,'?s=abcdefghijkl');
+    assert.match(stored.result.search.strategy,/\|p=1[5-8]23_4_2_162\.5~[0-9a-z]{22}$/);
+    restore(stored);
+    assert.deepEqual(structuredClone(stored),input);
   }
   await save({...snapshot,pallet:{l:1200,w:1000},optimizationGoal:'complete-order'});
   assert.equal(new URL(window.location.href).search,'?s=abcdefghijkl');
@@ -103,6 +135,31 @@ test('旧服务只凭短网址 s 恢复全部托盘条件，拒绝非法策略�
   await save({...snapshot,mode:'loose',optimizationGoal:'volume'});
   assert.equal(new URL(window.location.href).search,'?s=abcdefghijkl');
   assert.equal(stored.optimizationGoal,'volume');
+});
+
+test('附托库存和超长小数承重均可在 80 字符内无损往返，不能伪造重复规格或超限库存', () => {
+  const { save, restore }=new Script(stockValidation+linkCodec+'\n({save:snapshotForTransport,restore:restorePalletLink})')
+    .runInNewContext({});
+  const snapshot={mode:'pallet',optimizationGoal:'balanced-volume',
+    pallet:{l:30000,w:24000,edgeMm:10000,toleranceMm:10000,forkEntry:'both',maxTopKg:0.0000012345678901234567,
+      allowStack:false,conservative:false,alternatives:[{l:24000,w:32000,qty:1},{l:24000,w:35000,qty:2}]},
+    result:{search:{strategy:'pallet-balanced-volume'}}};
+  const stored=structuredClone(save(snapshot));
+  assert.ok(stored.result.search.strategy.length<=80);
+  stored.pallet={l:30000,w:24000};
+  restore(stored);
+  assert.deepEqual(structuredClone(stored),snapshot);
+  const single={...snapshot,optimizationGoal:'complete-order',pallet:{l:1200,w:1000,alternatives:[{l:1200,w:800,qty:1}]}};
+  const compact=structuredClone(save(single));
+  assert.match(compact.result.search.strategy,/\|p=1000~[0-9a-z]{11}$/);
+  delete compact.pallet.alternatives;
+  restore(compact);
+  assert.deepEqual(structuredClone(compact.pallet.alternatives),single.pallet.alternatives);
+  for(const bad of [{l:1000,w:1200,qty:1},{l:1200,w:800,qty:10001},{l:1200,w:50001,qty:1}]){
+    const encoded=save({...single,pallet:{...single.pallet,alternatives:[bad]}});
+    delete encoded.pallet.alternatives;
+    assert.throws(()=>restore(encoded),/托盘参数无效/);
+  }
 });
 
 test('async calculation freezes inputs and saves its captured configuration', () => {
