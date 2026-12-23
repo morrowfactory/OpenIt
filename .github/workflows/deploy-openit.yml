@@ -7,6 +7,10 @@ on:
         description: "40-character commit SHA on main to deploy"
         required: true
         type: string
+      check_only:
+        description: "仅核对当前进程、版本与上次恢复结果，不上传或安装"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,11 +58,13 @@ jobs:
           fi
 
       - name: Set up Node
+        if: ${{ !inputs.check_only }}
         uses: actions/setup-node@v4
         with:
           node-version: "24"
 
       - name: Set up pnpm
+        if: ${{ !inputs.check_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -66,10 +72,12 @@ jobs:
           corepack prepare pnpm@10.4.1 --activate
 
       - name: Install dependencies
+        if: ${{ !inputs.check_only }}
         shell: bash
         run: pnpm install --frozen-lockfile
 
       - name: Validate and build
+        if: ${{ !inputs.check_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -80,6 +88,7 @@ jobs:
           test -f dist/index.js
 
       - name: Create release package
+        if: ${{ !inputs.check_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -108,7 +117,24 @@ jobs:
           printf '%s\n' "$OPENIT_DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/openit_deploy ~/.ssh/known_hosts
 
+      - name: Verify current OpenIt runtime before upload
+        shell: bash
+        env:
+          OPENIT_DEPLOY_HOST: ${{ secrets.OPENIT_DEPLOY_HOST }}
+          OPENIT_DEPLOY_PORT: ${{ secrets.OPENIT_DEPLOY_PORT }}
+          OPENIT_DEPLOY_USER: ${{ secrets.OPENIT_DEPLOY_USER }}
+          OPENIT_WEB_ROOT: ${{ secrets.OPENIT_WEB_ROOT }}
+        run: |
+          set -euo pipefail
+          test "$OPENIT_WEB_ROOT" = /www/wwwroot/openit.cc
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$RELEASE_SHA"
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+            -i ~/.ssh/openit_deploy -p "$OPENIT_DEPLOY_PORT" "$OPENIT_DEPLOY_USER@$OPENIT_DEPLOY_HOST" \
+            "bash -s -- preflight '$RELEASE_SHA' '$RUN_KEY'" < scripts/cargo-release-install.sh
+
       - name: Upload release package
+        if: ${{ !inputs.check_only }}
         shell: bash
         env:
           OPENIT_DEPLOY_HOST: ${{ secrets.OPENIT_DEPLOY_HOST }}
@@ -122,6 +148,7 @@ jobs:
             "$OPENIT_DEPLOY_USER@$OPENIT_DEPLOY_HOST:/tmp/"
 
       - name: Recheck current main before installation
+        if: ${{ !inputs.check_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -130,6 +157,7 @@ jobs:
 
       - name: Back up and atomically exchange code units
         id: install
+        if: ${{ !inputs.check_only }}
         shell: bash
         env:
           OPENIT_DEPLOY_HOST: ${{ secrets.OPENIT_DEPLOY_HOST }}
@@ -145,6 +173,7 @@ jobs:
 
       - name: Verify public HTTPS artifacts and Cargo behavior
         id: acceptance
+        if: ${{ steps.install.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -153,6 +182,7 @@ jobs:
 
       - name: Record accepted release SHA
         id: finalize
+        if: ${{ steps.acceptance.outcome == 'success' }}
         shell: bash
         env:
           OPENIT_DEPLOY_HOST: ${{ secrets.OPENIT_DEPLOY_HOST }}

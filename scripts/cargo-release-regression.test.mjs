@@ -57,6 +57,10 @@ test('public acceptance verifies canonical redirects, actual entry, all hashes a
 
 test('workflow separates installation, public acceptance, final marker and failure recovery', async () => {
   const workflow = await readFile(path.join(repository, '.github/workflows/deploy-openit.yml'), 'utf8');
+  assert.ok(workflow.indexOf('preflight') > 0 && workflow.indexOf('preflight') < workflow.indexOf('Upload release package'));
+  assert.match(workflow, /id: install\s+if: \$\{\{ !inputs.check_only \}\}/);
+  assert.match(workflow, /id: acceptance\s+if: \$\{\{ steps.install.outcome == 'success' \}\}/);
+  assert.match(workflow, /id: finalize\s+if: \$\{\{ steps.acceptance.outcome == 'success' \}\}/);
   assert.ok(workflow.indexOf('id: install') < workflow.indexOf('id: acceptance'));
   assert.ok(workflow.indexOf('id: acceptance') < workflow.indexOf('id: finalize'));
   assert.ok(workflow.indexOf('id: finalize') < workflow.indexOf('id: cleanup'));
