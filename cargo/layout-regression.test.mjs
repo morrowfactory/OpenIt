@@ -4,6 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 
 const html = fs.readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const css = fs.readFileSync(new URL("./assets/workbench.css", import.meta.url), "utf8");
 
 function loadPanelHelpers() {
   const start = html.indexOf("const cargoPanelLimits=");
@@ -27,23 +28,23 @@ test("desktop panel sizing keeps both panes above their minimum widths", () => {
     workspaceWidth - limits.right - limits.splitter
   );
   assert.equal(
-    clamp(1194, 1194 * limits.defaultRatio),
+    clamp(limits.left + limits.right + limits.splitter, workspaceWidth),
     limits.left,
     "the smallest resizable workspace must preserve both minimums"
   );
 });
 
-test("the wider input pane remains a local UI preference", () => {
+test("新工作台默认以 32% 显示产品栏，分隔条偏好只保存在本机", () => {
   const { limits, ratio } = loadPanelHelpers();
   const workspaceWidth = 1432;
   const left = workspaceWidth * limits.defaultRatio;
-  assert.equal(limits.defaultRatio, 0.56);
-  assert.equal(ratio(workspaceWidth, left), 0.56);
-  assert.match(html, /cargo\.workspace\.leftRatio\.v2/);
+  assert.equal(limits.defaultRatio, 0.32);
+  assert.equal(ratio(workspaceWidth, left), 0.32);
+  assert.match(html, /cargo\.workspace\.leftRatio\.v3/);
   const snapshotFunction = html.slice(
     html.indexOf("function cargoSnapshotFromForm"),
     html.indexOf(
-      "function cargoSnapshotResult",
+      "function showCargoSnapshotLink",
       html.indexOf("function cargoSnapshotFromForm")
     )
   );
@@ -51,14 +52,15 @@ test("the wider input pane remains a local UI preference", () => {
 });
 
 test("the planner uses the viewport width and keeps loading details in the input pane", () => {
-  assert.match(html, /\.main\{width:100%;max-width:none;margin:0;/);
+  assert.match(css, /\.main\{width:100%;max-width:none;margin:0;/);
   const inputStart = html.indexOf('<section class="stack" id="cargoInputsStack">');
   const splitter = html.indexOf('id="workspaceSplitter"');
-  const details = html.indexOf('class="card cargo-load-details"');
+  const details = html.indexOf('id="productBody"');
   const preview = html.indexOf('<section class="stack" id="cargoPreviewStack">');
   assert.ok(inputStart >= 0 && details > inputStart && details < splitter);
   assert.ok(preview > splitter);
-  assert.equal(html.match(/id="resultList"/g)?.length, 1);
+  assert.match(html,/showProductLoads\(body,rows,solverResult\.metrics\.topOffByProduct\)/);
+  assert.doesNotMatch(html, /resultList|cargo-load-details/);
 });
 
 test("the splitter exposes pointer and keyboard accessible separator semantics", () => {
@@ -71,10 +73,47 @@ test("the splitter exposes pointer and keyboard accessible separator semantics",
   assert.match(html, /workspaceSplitter\.addEventListener\('dblclick'/);
 });
 
-test("desktop product rows stay inside a scrollable compact table", () => {
-  assert.match(html, /\.tablewrap\{max-width:100%;overflow-x:auto;/);
-  assert.match(html, /\.products\{min-width:800px;table-layout:fixed\}/);
-  assert.match(html, /<th title="允许水平旋转">旋转<\/th>/);
-  assert.match(html, /<th title="允许侧面装载">侧装<\/th>/);
-  assert.match(html, /<th title="允许堆叠">堆叠<\/th>/);
+test("首次只展示总览，专业条件与作业内容按需展开", () => {
+  assert.deepEqual([...html.matchAll(/<button [^>]*data-tab="(\w+)"/g)].map(m => m[1]), ["overview","compare","steps"]);
+  for (const id of ["guidePage","stepControls","comparisonPage"]) assert.ok(html.includes('id="'+id+'" hidden'));
+  assert.match(html, /<details class="full" id="advanced">/);
+  for (const id of ["shareBtn","exportBtn","printBtn"]) assert.ok(html.includes('id="'+id+'" disabled'));
+  assert.match(html, /<script src="\/cargo\/assets\/product-list.js/);
+  assert.match(css, /\.is-resizable \.editor\{[^}]*overflow:auto/);
+});
+
+test("分享、导出、作业指导只能使用当前有效结果，切回总览还原完整图", () => {
+  const fields = new Map();
+  function cargoEl(id) {
+    if (!fields.has(id)) fields.set(id, {querySelector: () => true});
+    return fields.get(id);
+  }
+  let restored = 0;
+  cargoEl("showFullPlan").click = () => restored++;
+  const workspace = {dataset: {page: "steps"}};
+  const context = {
+    cargoEl, workspace, mode:"pallet", selectGuide: true, clearComparisons: null,
+    stepPanel: {classList:{contains:()=>false}},
+    document: {querySelectorAll:()=>[]},
+    window: {cargoViewer:{highlightPallet:id=>assert.equal(id,null)}}
+  };
+  const start=html.indexOf("function enableActions()");
+  const end=html.indexOf("for(const button of document.querySelectorAll('[data-tab]')",start);
+  const {enableActions,setPage}=vm.runInNewContext(html.slice(start,end)+";({enableActions,setPage})",context);
+  const buttons=["exportBtn","shareBtn","printBtn","stepsTab","compareTab"];
+  enableActions();
+  assert.ok(buttons.every(id=>cargoEl(id).disabled));
+  context.window.latestCargoResult={audit:{valid:true}};
+  enableActions();
+  assert.ok(buttons.every(id=>!cargoEl(id).disabled));
+  setPage("overview");
+  assert.equal(restored,1);
+  assert.equal(cargoEl("guidePage").hidden,true);
+  assert.equal(cargoEl("overviewPage").hidden,false);
+  cargoEl("shareStatus").querySelector=()=>null;
+  enableActions();
+  assert.ok(cargoEl("shareBtn").disabled && !cargoEl("exportBtn").disabled);
+  cargoEl("solve").disabled=true;
+  enableActions();
+  assert.ok(buttons.every(id=>cargoEl(id).disabled));
 });

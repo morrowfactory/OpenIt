@@ -77,37 +77,66 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   };
 }
 
+const css = `
+#palletComparisons{container-type:inline-size;font-size:13px;font-variant-numeric:tabular-nums}
+#palletComparisons .trial-head,#palletComparisons .trial-info{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:10px 14px}
+#palletComparisons h2{font-size:14px;margin:0}
+#palletComparisons .trial-head span{font-size:12px;color:var(--muted);margin-right:auto}
+#palletComparisons button{padding:7px 10px;font-size:12px}
+#palletComparisons .trial-cols{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,12%) 16% 18%;align-items:center;gap:4px;padding:10px 14px;text-align:right}
+#palletComparisons .trial-cols>:first-child{text-align:left}
+#palletComparisons .trial-labels{font-size:12px;background:var(--bg);color:var(--muted);padding-block:6px}
+#palletComparisons details{border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#palletComparisons details:first-child{background:var(--blue2)}
+#palletComparisons summary{cursor:pointer;list-style:none}
+#palletComparisons summary::-webkit-details-marker{display:none}
+#palletComparisons summary:hover{color:var(--blue)}
+#palletComparisons summary b{font-weight:600;position:relative;padding-left:15px}
+#palletComparisons summary b:before{content:'›';position:absolute;left:0;top:0;line-height:1;color:var(--muted);font-size:17px}
+#palletComparisons details[open] summary b:before{transform:rotate(90deg)}
+#palletComparisons summary small{display:block;font-size:12px;font-weight:400;color:var(--amber)}
+#palletComparisons .trial-info,#palletComparisons .trial-note{font-size:12px;line-height:1.6;color:var(--muted)}
+#palletComparisons .trial-info{padding-top:0}
+#palletComparisons .trial-info>div{flex:1 1 210px}
+#palletComparisons .trial-note{padding:9px 14px}
+@container(max-width:440px){
+  #palletComparisons .trial-cols{padding-inline:8px;grid-template-columns:minmax(0,1fr) 14% 14% 18% 18%;font-size:12px}
+  #palletComparisons button{min-height:40px}
+}`;
+
+function trialTitle(row, top, labels, current) {
+  if (current) {
+    if (!top?.enabled) return '当前方案';
+    return top.maxLayers ? '当前 · 补装最多 ' + top.maxLayers + ' 层' : '当前 · 自动补装';
+  }
+  if (row.withoutTopOff) return '关闭补装';
+  if (row.oneLayer) return '只补一层';
+  if (row.stock) return `仅 ${row.stock.l} × ${row.stock.w} · ${row.stock.qty} 托`;
+  if (row.height) return `含托限高 ${row.height.maxH} mm`;
+  if (row.conservative) return '保守 · 正放留边';
+  return labels[row.goal];
+}
+
 export function renderComparisons(host, input, result, labels, apply) {
   const base = summary(result);
-  const worker = new Worker(new URL('./pallet-insights.js?v=pallet-3', import.meta.url), { type: 'module' });
+  const ordered = input.products.reduce((sum, product) => sum + product.q, 0);
+  const top = input.pallet.topOff;
   host.hidden = false;
-  host.innerHTML = `<div class="cardhead"><div><h2>托盘方案对比</h2>
-    <div class="sub">按原箱体积计算，点击方案查看各款数量及门口余长。</div></div>
-    <button class="ghost" type="button">停止试算</button></div>
+  host.innerHTML = `<style>${css}</style><div class="trial-head"><h2>托盘方案对比</h2>
+    <span role="status">正在逐项试算…</span><button class="ghost" type="button">停止试算</button></div>
+    <div class="trial-cols trial-labels"><span>方案</span><span>已装</span><span>剩余</span><span>利用率</span><span>柜 / 托</span></div>
     <div class="trial-rows"></div>
-    <div class="trial-note"><span role="status">正在逐项试算…</span> 各项单独更改一个条件，完整重算可能找到更优方案。<br>
-    请核实柜门净高、进叉余量、包装和托盘承重。试算不会自动修改参数。</div>`;
+    <div class="trial-note">按原箱体积计算。展开查看各款数量、门口余长或采用方案重算。试算仅供比较，实际柜门、进叉空间和承重须复核。</div>`;
   const rows = host.querySelector('.trial-rows');
   const stop = host.querySelector('button');
+  const status = host.querySelector('[role=status]');
   function add(row, current = false) {
-    const { goal, conservative, stock, height } = row;
-    const title = row.withoutTopOff
-      ? '仅装整托'
-      : row.oneLayer
-        ? '柜内只补一层'
-        : current
-          ? '当前 · ' + labels[input.optimizationGoal]
-          : stock
-            ? `仅 ${stock.l} × ${stock.w} · ${stock.qty} 托`
-            : height
-              ? `含托限高 ${height.maxH} mm`
-              : conservative
-                ? '保守 · 正放留边'
-                : labels[goal];
+    const { stock, height } = row;
+    const title = trialTitle(row, top, labels, current);
     const detail = document.createElement('details');
     const label = document.createElement('summary');
     const diff = row.count - base.count;
-    const delta = diff ? `（${diff > 0 ? '+' : ''}${diff}）` : '';
+    const delta = diff ? ` · 比当前${diff > 0 ? '多' : '少'}装 ${Math.abs(diff)} 箱` : '';
     const saved = base.pallets - row.pallets;
     const saving =
       saved > 0 && row.counts.every((n, i) => n >= base.counts[i])
@@ -116,27 +145,27 @@ export function renderComparisons(host, input, result, labels, apply) {
           ? ' · 当前省 ' + -saved + ' 托'
           : '';
     const missing = input.products.filter((b, i) => b.q && !row.counts[i]).map(b => b.sku);
-    label.textContent =
-      title +
-      ' · ' +
-      row.count +
-      ' 箱' +
-      delta +
-      ' · ' +
-      (row.ratio * 100).toFixed(1) +
-      '% · ' +
-      row.used +
-      ' 柜 ' +
-      row.pallets +
-      ' 托' +
-      (input.pallet.topOff?.enabled ? ' · 含补装 ' + row.topOffCount + ' 箱' : '') +
-      saving;
+    label.className = 'trial-cols';
+    const name = document.createElement('b');
+    name.textContent = title;
+    label.append(name);
+    const utilization = (row.ratio * 100).toFixed(1) + '%';
+    for (const value of [row.count, ordered - row.count, utilization, row.used + ' / ' + row.pallets]) {
+      const cell = document.createElement('span');
+      cell.textContent = value;
+      label.append(cell);
+    }
     detail.append(label);
     const counts = input.products.map((b, i) => b.sku + ' ' + row.counts[i] + '/' + b.q).join(' · ');
     const doors = row.door.map((mm, i) => '柜 ' + (i + 1) + ' 余 ' + mm + ' mm').join(' · ');
-    detail.append(counts + (doors ? ' ｜ ' + doors : ''));
     const line = document.createElement('div');
-    line.append(detail);
+    line.className = 'trial-info';
+    const info = document.createElement('div');
+    const split = top?.enabled ? ` · 整托 ${row.count - row.topOffCount} 箱 + 补装 ${row.topOffCount} 箱` : '';
+    const description = labels[row.goal ?? input.optimizationGoal] + split + delta + saving;
+    info.append(description, document.createElement('br'), counts);
+    if (doors) info.append(document.createElement('br'), doors);
+    line.append(info);
     if (height || missing.length) {
       const note = document.createElement('small');
       note.textContent = [
@@ -146,10 +175,9 @@ export function renderComparisons(host, input, result, labels, apply) {
       ]
         .filter(Boolean)
         .join(' · ');
-      if (missing.length) note.style.color = '#9c4c00';
-      label.append(note);
+      name.append(note);
     }
-    if (!current && !stock && !row.withoutTopOff && !row.oneLayer) {
+    if (!current && !stock) {
       const button = document.createElement('button');
       button.className = 'ghost';
       button.type = 'button';
@@ -158,23 +186,35 @@ export function renderComparisons(host, input, result, labels, apply) {
       button.onclick = () => apply(row);
       line.append(button);
     }
-    rows.append(line);
+    detail.append(line);
+    rows.append(detail);
   }
+  let worker;
   const finish = message => {
-    worker.terminate();
+    if (worker) {
+      worker.onmessage = worker.onerror = null;
+      worker.terminate();
+      worker = null;
+    }
     stop.hidden = true;
-    host.querySelector('[role=status]').textContent = message;
+    status.textContent = message;
   };
   add(base, true);
   stop.onclick = () => finish('试算已停止。');
-  worker.onmessage = ({ data }) => {
-    if (data.row) add(data.row);
-    if (data.done) finish(data.skipped ? '有 ' + data.skipped + ' 项未获得有效试算结果。' : '试算完成。');
-  };
-  worker.onerror = () => finish('试算中断，当前方案不受影响。');
-  worker.postMessage({ input, base });
+  const interrupted = () => finish('试算中断，当前方案不受影响。');
+  try {
+    worker = new Worker(import.meta.url, { type: 'module' });
+    worker.onmessage = ({ data }) => {
+      if (data.row) add(data.row);
+      if (data.done) finish(data.skipped ? '有 ' + data.skipped + ' 项未获得有效试算结果。' : '试算完成。');
+    };
+    worker.onerror = interrupted;
+    worker.postMessage({ input, base });
+  } catch {
+    interrupted();
+  }
   return () => {
-    worker.terminate();
+    if (worker) finish('');
     host.hidden = true;
     host.replaceChildren();
   };
