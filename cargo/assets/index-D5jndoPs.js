@@ -16056,7 +16056,7 @@ function Co(i) {
     const t = i.unitDimensionsMm ?? i.dimensionsMm,
         e = i.originMm;
     const sku = String(i.sku).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-    const label = i.palletId ? `柜 ${i.containerIndex+1} · 第 ${i.loadSequence} 托${i.cartonNumber ? ' · 全单第 '+i.cartonNumber+' 箱' : ''}<br>` :
+    const label = i.palletId ? `柜 ${i.containerIndex+1} · 第 ${i.palletNumber ?? i.loadSequence} 托 · 第 ${i.loadSequence} 步${i.cartonNumber ? ' · 全单第 '+i.cartonNumber+' 箱' : ''}<br>${i.topOff ? '柜内顶部补装<br>' : ''}` :
         i.batchCount>1 ? `批量渲染：${i.batchCount} 箱<br>装载顺序：第 ${i.loadSequenceStart}–${i.loadSequenceEnd} 箱<br>` : i.loadSequence ? `装载顺序：第 ${i.loadSequence} 箱<br>` : '';
     return `<strong>${sku}</strong><br>${label}${i.kind==='pallet'?'托板':'规划尺寸'}：${t.length} × ${t.width} × ${t.height} mm<br>坐标：(${e.x}, ${e.y}, ${e.z}) mm<br>朝向：${i.orientation}`
 }
@@ -16366,9 +16366,9 @@ class Mm {
             r = new ze(n, s);
         r.position.set(t.centerMm.x * Ee, t.centerMm.z * Ee, this.containerOffset(t.containerIndex) + t.centerMm.y * Ee), r.castShadow = !0, r.receiveShadow = !0, r.userData.sceneItem = t, this.content.add(r), this.interactive.push(r);
         const a = new Ka(new $a(n), new Kr({
-            color: t.kind === "pallet" ? 6374182 : 2504776,
+            color: t.topOff ? 0xffe692 : t.kind === "pallet" ? 6374182 : 2504776,
             transparent: !0,
-            opacity: .72
+            opacity: t.topOff ? 1 : .72
         }));
         if (a.position.copy(r.position), this.content.add(a), t.batchCount > 1) {
             const o = new un;

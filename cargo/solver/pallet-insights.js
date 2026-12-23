@@ -1,11 +1,12 @@
-import { solvePlan } from './engine.js?v=pallet-2';
-import { heightCandidates } from './pallet-heights.js?v=pallet-2';
+import { solvePlan } from './engine.js?v=pallet-3';
+import { heightCandidates } from './pallet-heights.js?v=pallet-3';
 
 export function summary(result) {
   if (!result.audit?.valid || !result.operations?.valid) throw new Error('试算未通过校验');
   return {
     counts: result.loadedByProduct,
     count: result.placements.length,
+    topOffCount: result.metrics.topOffCount ?? 0,
     ratio: result.metrics.volumeRatio,
     pallets: result.palletsUsed,
     used: result.metrics.containersUsed,
@@ -17,6 +18,10 @@ export function summary(result) {
 export async function comparePalletPlans(input, base, report, run = solvePlan) {
   const p = input.pallet;
   const options = [];
+  if (p.topOff?.enabled) {
+    options.push({ withoutTopOff: true });
+    if (p.topOff.maxLayers !== 1) options.push({ oneLayer: true });
+  }
   for (const goal of ['balanced-volume', 'max-volume']) {
     if (goal !== input.optimizationGoal) options.push({ goal });
   }
@@ -27,7 +32,7 @@ export async function comparePalletPlans(input, base, report, run = solvePlan) {
   if (p.alternatives?.length) {
     for (const { l, w, qty } of [p, ...p.alternatives]) options.push({ stock: { l, w, qty } });
   }
-  if (!complete || base.pallets > 1) {
+  if (!p.topOff?.enabled && (!complete || base.pallets > 1)) {
     for (const height of heightCandidates(input)) options.push({ height });
   }
   const deadline = performance.now() + 16000;
@@ -38,6 +43,8 @@ export async function comparePalletPlans(input, base, report, run = solvePlan) {
       continue;
     }
     const pallet = { ...p };
+    if (option.withoutTopOff) delete pallet.topOff;
+    if (option.oneLayer) pallet.topOff = { ...p.topOff, maxLayers: 1 };
     if (option.conservative) pallet.conservative = true;
     if (option.height) pallet.maxH = option.height.maxH;
     if (option.stock) Object.assign(pallet, option.stock, { alternatives: [] });
@@ -72,27 +79,31 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 
 export function renderComparisons(host, input, result, labels, apply) {
   const base = summary(result);
-  const worker = new Worker(new URL('./pallet-insights.js?v=pallet-2', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./pallet-insights.js?v=pallet-3', import.meta.url), { type: 'module' });
   host.hidden = false;
   host.innerHTML = `<div class="cardhead"><div><h2>托盘方案对比</h2>
     <div class="sub">按原箱体积计算，点击方案查看各款数量及门口余长。</div></div>
     <button class="ghost" type="button">停止试算</button></div>
     <div class="trial-rows"></div>
     <div class="trial-note"><span role="status">正在逐项试算…</span> 各项单独更改一个条件，完整重算可能找到更优方案。<br>
-    调高前请核实柜门净高、进叉余量、包装和托盘承重。试算不会自动修改参数。</div>`;
+    请核实柜门净高、进叉余量、包装和托盘承重。试算不会自动修改参数。</div>`;
   const rows = host.querySelector('.trial-rows');
   const stop = host.querySelector('button');
   function add(row, current = false) {
     const { goal, conservative, stock, height } = row;
-    const title = current
-      ? '当前 · ' + labels[input.optimizationGoal]
-      : stock
-        ? `仅 ${stock.l} × ${stock.w} · ${stock.qty} 托`
-        : height
-          ? `含托限高 ${height.maxH} mm`
-          : conservative
-            ? '保守 · 正放留边'
-            : labels[goal];
+    const title = row.withoutTopOff
+      ? '仅装整托'
+      : row.oneLayer
+        ? '柜内只补一层'
+        : current
+          ? '当前 · ' + labels[input.optimizationGoal]
+          : stock
+            ? `仅 ${stock.l} × ${stock.w} · ${stock.qty} 托`
+            : height
+              ? `含托限高 ${height.maxH} mm`
+              : conservative
+                ? '保守 · 正放留边'
+                : labels[goal];
     const detail = document.createElement('details');
     const label = document.createElement('summary');
     const diff = row.count - base.count;
@@ -118,6 +129,7 @@ export function renderComparisons(host, input, result, labels, apply) {
       ' 柜 ' +
       row.pallets +
       ' 托' +
+      (input.pallet.topOff?.enabled ? ' · 含补装 ' + row.topOffCount + ' 箱' : '') +
       saving;
     detail.append(label);
     const counts = input.products.map((b, i) => b.sku + ' ' + row.counts[i] + '/' + b.q).join(' · ');
@@ -137,7 +149,7 @@ export function renderComparisons(host, input, result, labels, apply) {
       if (missing.length) note.style.color = '#9c4c00';
       label.append(note);
     }
-    if (!current && !stock) {
+    if (!current && !stock && !row.withoutTopOff && !row.oneLayer) {
       const button = document.createElement('button');
       button.className = 'ghost';
       button.type = 'button';

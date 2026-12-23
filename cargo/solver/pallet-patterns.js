@@ -1,5 +1,5 @@
-import { allowedOrientations } from './core.js?v=pallet-2';
-import { bridgedColumns, pinwheels } from './pallet-interlock.js?v=pallet-2';
+import { allowedOrientations } from './core.js?v=pallet-3';
+import { bridgedColumns, pinwheels } from './pallet-interlock.js?v=pallet-3';
 
 const EPS = 1e-6;
 const sum = values => values.reduce((a, b) => a + b, 0);

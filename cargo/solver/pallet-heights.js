@@ -1,5 +1,5 @@
-import { allowedOrientations, normalizeInput } from './core.js?v=pallet-2';
-import { deckLayouts, planningInput } from './pallet-search.js?v=pallet-2';
+import { allowedOrientations, normalizeInput } from './core.js?v=pallet-3';
+import { deckLayouts, planningInput } from './pallet-search.js?v=pallet-3';
 
 const EPS = 1e-6;
 const fit = (space, side) => Math.floor((space + EPS) / side);

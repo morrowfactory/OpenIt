@@ -122,17 +122,19 @@ function checkPallets(pallets, cargo, input, fail) {
   const spec = input.pallet ?? {}, edge = spec.edgeMm ?? 0;
   if (!finite(edge) || edge < 0) fail('PALLET_EDGE', '托盘留边尺寸无效。');
   if (new Set(pallets.map(p => p.id)).size !== pallets.length) fail('PALLET_ID', '柜内托盘编号重复。');
-  for (const p of pallets) p.members = [];
+  for (const p of pallets) { p.members = []; p.extras = []; }
   for (const box of cargo) {
     const p = palletBelow(box, pallets);
-    if (!p || (box.palletId != null && box.palletId !== p.id)) {
+    if (!p || ((box.topOff || box.palletId != null) && box.palletId !== p.id)) {
       fail('PALLET_MEMBERSHIP', '货物位置与所属托盘不符或超出托盘边界。', box);
       continue;
     }
     if (Math.min(box.x - p.x, box.y - p.y, p.x2 - box.x2, p.y2 - box.y2) + EPS < edge) {
       fail('PALLET_EDGE', '箱子侵入托盘四周的预留范围。', box);
     }
-    p.members.push(box);
+    box.deck = p;
+    // Only the original cartons travel through the door with this pallet.
+    (box.topOff ? p.extras : p.members).push(box);
   }
   for (const p of pallets) {
     if (!p.members.length) fail('PALLET_EMPTY', '已用托盘没有对应货物。', p);
@@ -142,7 +144,7 @@ function checkPallets(pallets, cargo, input, fail) {
     const single = spec.packingMode === 'single-sku' || spec.allowLooseCargo === false;
     if (single && new Set(p.members.map(box => box.productIndex)).size > 1) fail('PALLET_MIXED', '当前设置要求同一托盘只装同款产品。', p);
     if (spec.allowLooseCargo === false) checkFullLayers(p, edge, fail);
-    const groups = new Set(p.members.map(box => input.products[box.productIndex].group ?? 1));
+    const groups = new Set([...p.members, ...p.extras].map(box => input.products[box.productIndex].group ?? 1));
     if (groups.size > 1) fail('PALLET_PRIORITY_GROUPS', '同一托盘不能混入不同装卸组。', p);
     p.group = groups.values().next().value;
     const height = p.members.reduce((max, box) => Math.max(max, box.z2 - p.z), p.h);
@@ -151,6 +153,8 @@ function checkPallets(pallets, cargo, input, fail) {
     if (finite(p.totalHeightMm) && !close(p.totalHeightMm, height)) fail('PALLET_HEIGHT_MISMATCH', '托盘汇总高度与实际箱体顶高不一致。', p);
     const grossKg = p.members.reduce((sum, box) => sum + box.weightKg, p.weightKg);
     if (p.totalWeightG != null && (!finite(p.totalWeightG) || !close(p.totalWeightG / 1000, grossKg))) fail('PALLET_WEIGHT_MISMATCH', '整托汇总重量与货物及托盘自重之和不一致。', p);
+    if (p.extras.length && finite(spec.maxTopKg) && p.extras.reduce((kg, box) => kg + box.weightKg, 0) > spec.maxTopKg + EPS)
+      fail('TOP_OFF_PALLET_LOAD', '整托补箱合计重量超过整托顶部承重。', p);
     if (close(p.z, 0)) continue;
     if (spec.allowStack !== true) fail('PALLET_NOT_ON_FLOOR', '托盘必须落地，当前不允许叠托。', p);
     if (!hasStackLimits(spec)) fail('PALLET_STACK_LIMITS', '叠托必须提供托盘自重、额定载重和整托顶部承重。', p);
@@ -167,6 +171,19 @@ function checkPallets(pallets, cargo, input, fail) {
       if (!finite(product.maxTopKg)) fail('PALLET_STACK_RATING', '叠托下层纸箱必须提供顶部承重。', box);
     }
   }
+  for (const p of pallets) if (p.extras.length && (p.upper || !close(p.z, 0)))
+    fail('TOP_OFF_STACK', '叠托的上托和下托均不允许柜内补箱。', p);
+}
+
+function checkTopContact(box, lower, sameSku, fail) {
+  if (lower.kind !== 'cargo' || !box.deck || lower.deck !== box.deck) {
+    fail('TOP_OFF_SUPPORT', '补箱必须由同托箱顶完整支撑，不能直接落在托板或跨托。', box);
+    return;
+  }
+  if (sameSku && box.productIndex !== lower.productIndex)
+    fail('TOP_OFF_MIXED', '当前设置仅允许在同款货物上补箱。', box);
+  if (box.weightKg > lower.weightKg + EPS)
+    fail('TOP_OFF_HEAVY', '补箱不能比直接支撑它的单箱更重。', box);
 }
 
 function checkVirtualWalls(cargo, pallets, products, fail) {
@@ -196,6 +213,12 @@ export function validateResult(input, result) {
   };
   const warn = message => warningSet.add(message);
   const { cargo, pallets } = normalized(result);
+  const top = { clearanceMm: 200, maxBoxKg: 10, maxLayers: 0, mixed: true, ...input.pallet?.topOff };
+  const enabled = input.mode === 'pallet' && top.enabled === true;
+  if (enabled && (!Number.isInteger(top.clearanceMm) || top.clearanceMm < 0 || top.clearanceMm > 5000 ||
+      !finite(top.maxBoxKg) || top.maxBoxKg <= 0 || top.maxBoxKg > 100000 || !Number.isInteger(top.maxLayers) ||
+      top.maxLayers < 0 || top.maxLayers > 99 || typeof top.mixed !== 'boolean'))
+    fail('TOP_OFF_SETTINGS', '柜内补箱的净空、单重、层数或混装设置无效。');
   const palletTypes = input.pallet ? [input.pallet, ...(input.pallet.alternatives ?? [])] : [];
   const used = palletTypes.map(() => 0);
   for (const [i, type] of palletTypes.entries()) {
@@ -212,7 +235,7 @@ export function validateResult(input, result) {
       const raw = items[index], scene = boxOf(sceneItems[index], index, kind);
       const sameItem = kind === 'pallet'
         ? raw.id === scene.id && (scene.palletTypeIndex == null || scene.palletTypeIndex === (raw.palletTypeIndex ?? 0))
-        : raw.productIndex === scene.productIndex && raw.palletId === scene.palletId;
+        : raw.productIndex === scene.productIndex && raw.palletId === scene.palletId && (raw.topOff === true) === (scene.topOff === true);
       if (!sameItem || raw.containerIndex !== scene.containerIndex || !['x', 'y', 'z', 'l', 'w', 'h'].every(key => close(raw[key], scene[key]))) fail('SCENE_PLACEMENT_MISMATCH', '场景中的产品、托盘、货柜、位置或尺寸与实际放置结果不一致。', raw);
     }
   }
@@ -247,6 +270,14 @@ export function validateResult(input, result) {
       fail('OUT_OF_BOUNDS', '货物或托盘超出柜内边界。', box);
     }
     if (box.kind === 'cargo') {
+      if (box.topOff != null && typeof box.topOff !== 'boolean') fail('TOP_OFF_SETTINGS', '柜内补箱标记无效。', box);
+      if (box.topOff === true) {
+        if (!enabled) fail('TOP_OFF_DISABLED', '未启用柜内补箱，不能将货物排除在整托限高之外。', box);
+        if (product.canTopOff === false) fail('TOP_OFF_PRODUCT', '该产品不允许作为补箱。', box);
+        if (box.weightKg > top.maxBoxKg + EPS) fail('TOP_OFF_WEIGHT', '补箱超过单箱重量上限。', box);
+        if (box.z2 + top.clearanceMm > container.h + EPS) fail('TOP_OFF_CLEARANCE', '补箱至柜顶的净空小于设置值。', box);
+        if (!finite(input.pallet?.maxTopKg)) warn('未提供整托顶部承重，柜内补箱仅供试算。');
+      }
       if (!permittedDimensions(product).some(([l, w, h]) => close(box.l, l) && close(box.w, w) && close(box.h, h))) fail('ORIENTATION', '箱体尺寸或朝向不符合产品允许的旋转、侧装条件。', box);
       const orientationCode = typeof box.orientation === 'string' ? box.orientation : box.orientation?.code;
       if (box.orientation?.upsideDown || orientationCode?.endsWith('_INVERTED')) fail('ORIENTATION', '当前产品配置不允许倒置。', box);
@@ -330,6 +361,8 @@ export function validateResult(input, result) {
           const contact = contactRectangle(box, lower);
           if (contact) {
             rectangles.push(contact); box.supporters.push({ box: lower, area: contact.area });
+            if (box.topOff) checkTopContact(box, lower, !top.mixed || input.pallet?.packingMode === 'single-sku', fail);
+            else if (lower.topOff) fail('TOP_OFF_SEQUENCE', '进柜整托货物不能依靠后补的箱子支撑。', box);
             if (groupMode === 'no-cross-stacking' && box.kind === 'cargo' && lower.kind === 'cargo' && (products[box.productIndex].group ?? 1) !== (products[lower.productIndex].group ?? 1)) fail('PRIORITY_CROSS_STACKING', '当前策略禁止不同装卸组上下接触堆叠。', box);
           }
         }
@@ -343,6 +376,11 @@ export function validateResult(input, result) {
     for (const box of [...boxes].sort((a, b) => b.z - a.z)) {
       if (box.kind === 'cargo') {
         const product = products[box.productIndex];
+        if (box.topOff && top.maxLayers && box.layersAbove + 1 > top.maxLayers)
+          fail('TOP_OFF_LAYERS', '补箱堆叠超过设置的补箱层数。', box);
+        if (box.carriesTopOff && product.canSupportTopOff === false)
+          fail('TOP_OFF_FORBIDDEN_SUPPORT', '补箱的支撑链中存在不允许承载补箱的产品。', box);
+        if (box.carriesTopOff && !finite(product.maxTopKg)) warn('补箱支撑链缺少纸箱顶部承重，柜内补箱仅供试算。');
         if (product.stackable === false && box.layersAbove > 0) fail('NOT_STACKABLE', '不可堆叠产品上方仍有货物。', box);
         if (finite(product.maxLayers) && box.layersAbove + 1 > product.maxLayers) fail('STACK_LAYERS', `以该箱为底的堆叠达 ${box.layersAbove + 1} 层，超过允许层数。`, box);
         if (finite(product.maxTopKg) && box.topLoadKg > product.maxTopKg + EPS) fail('TOP_LOAD', `该箱累计顶载 ${box.topLoadKg.toFixed(2)} kg 超过 ${product.maxTopKg} kg。`, box);
@@ -352,6 +390,7 @@ export function validateResult(input, result) {
       }
       const contactArea = box.supporters.reduce((sum, link) => sum + link.area, 0);
       for (const link of box.supporters) {
+        if (box.topOff || box.carriesTopOff) link.box.carriesTopOff = true;
         link.box.topLoadKg += (box.weightKg + box.topLoadKg) * link.area / contactArea;
         link.box.layersAbove = Math.max(link.box.layersAbove, box.layersAbove + (box.kind === 'cargo' ? 1 : 0));
       }
