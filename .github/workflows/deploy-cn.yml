@@ -41,15 +41,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p comparison/cargo
-          cp -r cargo/{index.html,assets,solver} comparison/cargo/
+          cp -r cargo/{index.html,releases,assets,solver} comparison/cargo/
           curl -fsSL --retry 3 "https://openit.cc/cargo/release.json?$SHA" > international.json
           source_sha=$(jq -er .releaseSha international.json)
           if [[ "$GITHUB_EVENT_NAME" == workflow_run && "$source_sha" != "$SHA" ]]; then
             echo "国际站未发布该提交，跳过只读检查"
             exit 0
           fi
-          curl -fsSL --retry 3 "https://openit.cc/cargo/?$SHA" > cargo-live.html
-          node scripts/release-notes.mjs cargo "$source_sha" comparison/cargo/index.html cargo-live.html mirror "$source_sha"
+          curl -fsSL --retry 3 "https://openit.cc/cargo/releases/?$SHA" > cargo-live.html
+          node scripts/release-notes.mjs cargo "$source_sha" comparison/cargo/releases/index.html cargo-live.html mirror "$source_sha"
           node scripts/cargo-release-check.mjs manifest comparison "$source_sha"
           cmp international.json comparison/cargo/release.json
           if [[ "$GITHUB_EVENT_NAME" == workflow_run && "$(curl -fsS https://openit.coriton.cn/cn-release.txt)" == "$SHA" ]]; then exit 0; fi
@@ -112,6 +112,7 @@ jobs:
           curl -fsS "$url/cargo/release.json?$SHA" | cmp - international.json
           jq -r '.files | keys[]' international.json | xargs -P 5 -I FILE curl -fsS --retry 2 -o dist/public/cargo/FILE "$url/cargo/FILE?$SHA"
           node scripts/cargo-release-check.mjs verify-local dist/public "$(jq -r .releaseSha international.json)"
-          for file in index.html releases/index.html cargo/index.html assets/vendor/v1/occt-import-js/occt-import-js.wasm assets/vendor/v1/cad-data/fonts/fonts.json assets/libredwg-parser-worker.js; do
+          curl -fsS --retry 2 "$url/cargo/releases/?$SHA" | cmp - dist/public/cargo/releases/index.html
+          for file in index.html releases/index.html releases/style.css cargo/index.html assets/vendor/v1/occt-import-js/occt-import-js.wasm assets/vendor/v1/cad-data/fonts/fonts.json assets/libredwg-parser-worker.js; do
             curl -fsS --retry 2 "$url/$file" | cmp - "dist/public/$file"
           done

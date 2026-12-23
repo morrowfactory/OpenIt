@@ -114,7 +114,7 @@ jobs:
             echo "$RELEASE_SHA" > release/dist/public/frontend-release.txt
           elif [[ "$SCOPE" == cargo ]]; then
             mkdir release/cargo release/scripts
-            cp -a cargo/index.html cargo/assets cargo/solver release/cargo/
+            cp -a cargo/index.html cargo/releases cargo/assets cargo/solver release/cargo/
             cp scripts/cargo-release-check.mjs release/scripts/
           else
             cp -a dist scripts cargo release/
@@ -130,9 +130,13 @@ jobs:
             node scripts/release-notes.mjs viewer "$RELEASE_SHA" release/dist/public/releases/index.html viewer-live.html publish "$current"
           fi
           if [[ "$SCOPE" != frontend ]]; then
-            curl -fsSL --retry 3 "https://openit.cc/cargo/?$RELEASE_SHA" > cargo-live.html
-            current=$(curl -fsSL --retry 3 "https://openit.cc/cargo/release.json?$RELEASE_SHA" | jq -er .releaseSha)
-            node scripts/release-notes.mjs cargo "$RELEASE_SHA" release/cargo/index.html cargo-live.html publish "$current"
+            curl -fsSL --retry 3 "https://openit.cc/cargo/release.json?$RELEASE_SHA" > cargo-live.json
+            current=$(jq -er .releaseSha cargo-live.json)
+            # 迁移前的日志在工作台中。按已验收清单选择来源，校验后再继承历史。
+            entry=$(jq -er 'if .files["releases/index.html"] then "releases/index.html" else "index.html" end' cargo-live.json)
+            curl -fsSL --retry 3 "https://openit.cc/cargo/$entry?$RELEASE_SHA" > cargo-live.html
+            test "$(sha256sum cargo-live.html | cut -d' ' -f1)" = "$(jq -er --arg file "$entry" '.files[$file]' cargo-live.json)"
+            node scripts/release-notes.mjs cargo "$RELEASE_SHA" release/cargo/releases/index.html cargo-live.html publish "$current"
             node scripts/cargo-release-check.mjs manifest release "$RELEASE_SHA"
             node scripts/cargo-release-check.mjs verify-local release "$RELEASE_SHA"
           fi
@@ -216,6 +220,7 @@ jobs:
           if [[ "$SCOPE" != cargo ]]; then
             for host in openit.cc www.openit.cc; do
               curl -fsSL --retry 3 "https://$host/releases/?$RELEASE_SHA" | cmp - release/dist/public/releases/index.html
+              curl -fsSL --retry 3 "https://$host/releases/style.css?$RELEASE_SHA" | cmp - release/dist/public/releases/style.css
             done
           fi
           if [[ "$SCOPE" == frontend ]]; then

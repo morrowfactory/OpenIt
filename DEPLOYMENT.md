@@ -27,7 +27,7 @@ Do not start the old `openit_cc` BT Panel Node project while PM2 `openit` is run
 
 ## 分产品发布日志
 
-零件云图页脚链接到 `/releases/`，Open Cargo 的日志保留在 `/cargo/#cargo-releases`。历史基线截至 V261223.13（`faef8b6`）。新版本由 GitHub Actions 在打包前生成，无需手工编辑页面。发布前端或 Cargo 时只更新对应产品，整站发布同时更新。仅检查、未发布的主线提交和重复部署不会增加条目。
+零件云图页脚链接到 `/releases/`，Open Cargo 页脚链接到 `/cargo/releases/`，原地址 `/cargo/#cargo-releases` 自动跳转。两页共用 `/releases/style.css`。历史基线截至 V261223.13（`faef8b6`）。新版本由 GitHub Actions 在打包前生成，无需手工编辑页面。发布前端或 Cargo 时只更新对应产品，整站发布同时更新。仅检查、未发布的主线提交和重复部署不会增加条目。
 
 版本号按北京时间提交日和主线第一父链的当日序号计算。默认展示中文合并标题。需要分别描述同次发布的两个产品时，在合并提交正文的末尾空一行，再添加以下独立行。请仅填写可公开的中文说明。
 
@@ -79,7 +79,7 @@ After an accepted release, the workflow removes that run's exact uploaded packag
 
 ## Cargo 独立发布
 
-当装柜页面和求解器兼容在役快照接口时，可在同一个工作流选择 `cargo_only`。仍须核对最新主线提交、完整构建、检查备份、两个域名的文件哈希和求解行为。上传范围仅含 `cargo/index.html`、`cargo/assets`、`cargo/solver`、生成的 `cargo/release.json` 和只在暂存区执行的校验脚本。生产只交换 `cargo` 目录，失败时只恢复该目录。全站服务、进程管理器及 `.deploy-sha` 均不改动。
+当装柜页面和求解器兼容在役快照接口时，可在同一个工作流选择 `cargo_only`。仍须核对最新主线提交、完整构建、检查备份、两个域名的文件哈希和求解行为。上传范围仅含 `cargo/index.html`、`cargo/releases/index.html`、`cargo/assets`、`cargo/solver`、生成的 `cargo/release.json` 和只在暂存区执行的校验脚本。生产只交换 `cargo` 目录，失败时只恢复该目录。全站服务、进程管理器及 `.deploy-sha` 均不改动。
 
 以 `cargo/release.json` 的提交号和对应发布事务的 `accepted` 标记共同确认 Cargo 版本。独立发布记录对应的全站提交和前一版 Cargo 提交。清理沿用三版上限，保留本次已验收事务、在役全站版本和最近的其他已验收事务。失败或中断的记录继续保留供排查。
 
