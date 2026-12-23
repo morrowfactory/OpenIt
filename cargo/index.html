@@ -4,12 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Open Cargo Planner · 装柜方案</title>
-<link rel="stylesheet" href="/cargo/assets/workbench.css?v=1">
-<link rel="stylesheet" href="/cargo/assets/product-list.css?v=1">
+<link rel="stylesheet" href="/cargo/assets/workbench.css?v=2">
+<link rel="stylesheet" href="/cargo/assets/product-list.css?v=2">
+<link rel="stylesheet" href="/cargo/assets/suite.css?v=1">
 </head>
 <body>
+<nav class="suite" aria-label="OpenIt">
+  <a class="suite-logo" href="/">OpenIt</a>
+  <a href="/">零件云图</a>
+  <a href="/cargo/" aria-current="page">Open Cargo</a>
+  <div class="suite-account"><a href="/parts">3D 零件库</a><a href="/help">帮助</a></div>
+</nav>
 <header class="topbar">
-  <a class="brand" href="/" aria-label="返回主页"><span class="mark">L</span>Open Cargo Planner</a>
+  <a class="brand" href="/" aria-label="返回主页"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="M6 8v8m4-8v8m4-8v8m4-8v8"/></svg>Open Cargo Planner</a>
   <nav aria-label="装柜工作台" class="tabs">
     <button data-tab="overview" aria-pressed="true">方案总览</button>
     <button id="compareTab" data-tab="compare" hidden aria-pressed="false" disabled>方案对比</button>
@@ -20,7 +27,7 @@
     <button class="ghost" id="shareBtn" disabled>分享</button>
     <button class="ghost" id="exportBtn" disabled>导出</button>
     <button class="ghost" id="printBtn" disabled>打印</button>
-    <a class="home-link" href="/">返回主页</a>
+
   </div>
 </header>
 <main class="main">
@@ -139,7 +146,17 @@
       <div class="pills"><button class="active" data-view="3d">3D 视图</button><button data-view="top">俯视图</button><button data-view="side">侧视图</button></div>
     </div>
     <div class="viewer">
-      <div id="empty" class="empty"><strong>准备装柜</strong><span>设置产品与装载条件后，点击「生成装柜方案」</span></div>
+      <div id="empty" class="empty"><svg viewBox="0 0 540 210" width="520" aria-hidden="true" fill="none" stroke="#638aba" stroke-linejoin="round">
+        <defs>
+          <g id="rib"><path d="M0 0v102l6 1V1z" fill="#d2e4fc"/></g>
+          <g id="bay"><use href="#rib"/><use href="#rib" x="14"/><use href="#rib" x="28"/><use href="#rib" x="42"/><use href="#rib" x="56"/><use href="#rib" x="70"/></g>
+        </defs>
+        <path d="M32 52 385 9l110 39-349 56Z" fill="#eef6ff"/>
+        <path d="M32 52v99l114 54V104Z" fill="#bed7f7"/>
+        <path d="M146 104 495 48v102l-349 55Z" fill="#e6f1ff"/>
+        <g transform="translate(155 106) skewY(-9) scale(1 .92)"><use href="#bay"/><use href="#bay" x="84"/><use href="#bay" x="168"/><use href="#bay" x="252"/></g>
+        <path d="M40 62v84l98 47v-86zM89 84v85M53 68v84m23-74v85m26-73v85m23-75v86" stroke-width="2"/>
+      </svg><strong>准备装柜</strong><span>设置产品与装载条件后，点击「生成装柜方案」</span></div>
       <div id="scene" class="scene hidden"><div id="containers"></div></div>
       <div class="scene-notes">
         <span id="renderStatus" class="hidden"></span>
@@ -778,14 +795,35 @@ async function showLoadingSteps(input,result){
   const containers=[...new Set(steps.map(step=>step.containerIndex))];
   stepPanel.innerHTML='<strong>装载步骤</strong> <select id="stepContainer" aria-label="选择装载步骤货柜">'+containers.map(ci=>'<option value="'+ci+'">柜 '+(ci+1)+'</option>').join('')+'</select> <button class="ghost" id="showFullPlan">显示完整方案</button><div id="stepDescription" style="margin:8px 0"></div><input id="stepRange" type="range" min="0" style="width:100%" aria-label="已装入步骤数"><div class="sub">按每柜步骤装入，卸货按逆序。托盘按整托移动；叉车、绑扎、转向空间仍需现场复核。</div>';
   const select=document.getElementById('stepContainer'),range=document.getElementById('stepRange'),description=document.getElementById('stepDescription');
+  const play=document.createElement('button');
+  play.id='playSteps';
+  play.className='ghost';
+  let timer;
+  function stop(){
+    clearInterval(timer);
+    timer=null;
+    play.textContent='▶ 播放';
+  }
+  stop();
+  play.onclick=()=>{
+    if(timer)return stop();
+    if(range.value===range.max){range.value='0';update(true)}
+    play.textContent='Ⅱ 暂停';
+    timer=setInterval(()=>{
+      if(!play.isConnected||result!==window.latestCargoResult||workspace.dataset.page!=='steps')return stop();
+      range.stepUp();
+      update(true);
+      if(range.value===range.max)stop();
+    },450);
+  };
   const jump=(text,delta)=>{
     const button=document.createElement('button');
     button.className='ghost';
     button.textContent=text;
-    button.onclick=()=>{range.value=Number(range.value)+delta;update(true)};
+    button.onclick=()=>{stop();range.value=Number(range.value)+delta;update(true)};
     range.before(button);
   };
-  jump('上一步',-1);jump('下一步',1);
+  jump('上一步',-1);range.before(play);jump('下一步',1);
   const topOff=result.metrics.topOffCount;
   if(input.pallet?.topOff?.enabled)stepPanel.querySelector('.sub').textContent=topOffNotice;
   if(topOff){
@@ -793,6 +831,7 @@ async function showLoadingSteps(input,result){
     baseView.type='button';baseView.id='showPalletBase';baseView.className='ghost';baseView.textContent='只看进柜整托';
     document.getElementById('showFullPlan').after(' ',baseView);
     baseView.onclick=()=>{
+      stop();
       partial=true;
       window.cargoViewer.render({container:input.container,containerCount:Math.max(1,result.metrics.containersUsed),products:input.products,plan:{placements:[],pallets:[]},sceneItems:result.sceneItems.filter(item=>!item.topOff)});
       description.textContent='整托对照图 · 全部货柜仅显示进柜时的货物，补装箱已隐藏。';
@@ -817,10 +856,11 @@ async function showLoadingSteps(input,result){
     window.cargoViewer.render({container:input.container,containerCount:Math.max(1,result.metrics.containersUsed),products:input.products,plan:{placements:[],pallets:[]},sceneItems});
     document.getElementById('renderStatus').textContent='步骤演示 · 柜 '+(ci+1)+' 已装入 '+shown.reduce((sum,step)=>sum+step.cartonCount,0)+' 箱 / 本柜 '+list.reduce((sum,step)=>sum+step.cartonCount,0)+' 箱';
   }
-  function selectContainer(){range.max=String(steps.filter(step=>step.containerIndex===Number(select.value)).length);range.value=range.max;update(false)}
+  function selectContainer(){stop();range.max=String(steps.filter(step=>step.containerIndex===Number(select.value)).length);range.value=range.max;update(false)}
   select.onchange=()=>{selectContainer();update(true)};
-  range.oninput=()=>update(true);
+  range.oninput=()=>{stop();update(true)};
   document.getElementById('showFullPlan').onclick=()=>{
+    stop();
     partial=false;
     range.value=range.max;update(false);
     window.cargoViewer.render({container:input.container,containerCount:Math.max(1,result.metrics.containersUsed),products:input.products,plan:{placements:[],pallets:[]},sceneItems:result.sceneItems});

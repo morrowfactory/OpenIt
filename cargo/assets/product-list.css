@@ -4,7 +4,8 @@
 #productBody .product-heading{display:grid;grid-template-columns:minmax(0,1fr) 78px;align-items:center;gap:12px;padding:7px 14px}
 #productBody button{background:none;color:inherit;font:inherit;cursor:pointer;border:0;padding:0}
 #productBody .product-toggle{display:flex;align-items:center;gap:9px;text-align:left;min-width:0;min-height:44px}
-#productBody .product-toggle i{flex:none;width:5px;height:34px;border-radius:2px}
+#productBody .product-toggle i{flex:none;width:32px;height:34px;position:relative;clip-path:polygon(50% 0,100% 21%,100% 78%,50% 100%,0 78%,0 21%)}
+#productBody .product-toggle i:before{content:"";position:absolute;inset:0;background:conic-gradient(from -65deg at 50% 42%,#fff6 130deg,#001c4640 130deg 245deg,transparent 245deg)}
 #productBody .product-identity{flex:1;min-width:0}
 #productBody .product-identity>span{display:flex;gap:6px;align-items:baseline}
 #productBody .product-identity :is(strong,small){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

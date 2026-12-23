@@ -1,7 +1,7 @@
 :root{
-  --bg:#f3f6fa;--panel:#fff;--line:#dfe6ef;--text:#162841;--muted:#586c82;
-  --blue:#255fca;--blue2:#eaf2ff;--green:#137956;--green2:#e6f5ef;--amber:#945009;--red:#b33131;
-  --radius:11px;font:13px/1.5 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text)
+  --bg:#eaf0f7;--panel:#fff;--line:#cedae9;--text:#0e223d;--muted:#586c82;
+  --blue:#1358ed;--blue2:#eaf2ff;--green:#137956;--green2:#e6f5ef;--amber:#945009;--red:#b33131;
+  --radius:6px;font:14px/1.5 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text)
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);font-variant-numeric:tabular-nums}
@@ -14,20 +14,19 @@ button{background:transparent;border:1px solid transparent;padding:6px 10px;bord
 button:hover:not(:disabled),.home-link:hover{background:var(--blue2);color:var(--blue)}
 button:disabled{cursor:default;opacity:.56}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
-.primary,.primary:hover:not(:disabled){background:#285fdd;color:white;padding:10px 15px;font-weight:600}
+.primary,.primary:hover:not(:disabled){background:var(--blue);color:white;padding:10px 15px;font-weight:600}
 .primary:hover:not(:disabled){background:#184fbf}
 .ghost,.home-link,.copy-share-link{color:var(--blue);background:white;border:1px solid var(--line);border-radius:7px;padding:6px 10px}
 .topbar,.tools,.brand,.tabs,.cardhead,.mode,.inline,.pills,.actions{display:flex;align-items:center;gap:8px}
 .topbar{position:sticky;top:0;z-index:15;min-height:58px;padding:8px 18px;gap:22px;background:white;border-bottom:1px solid var(--line)}
 .brand{color:var(--text);letter-spacing:-.3px;font-size:17px;font-weight:700}
-.mark{display:grid;place-items:center;background:#3167dc;color:white;width:26px;height:26px;border-radius:8px;font-size:16px;letter-spacing:0}
 .tools{margin-left:auto}
 .tabs,.pills,.mode{gap:3px;color:var(--muted)}
 .tabs [aria-pressed=true],.pills .active{color:var(--blue);background:var(--blue2);font-weight:600}
 .tabs button{padding:8px 13px}
 .home-link{color:var(--muted);border-color:transparent}
 .mobile-jump{display:none}
-.main{width:100%;max-width:none;margin:0;padding:14px clamp(10px,1vw,20px)}
+.main{width:100%;max-width:none;margin:0;padding:10px}
 .workspace,.stack,.editor{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr);align-items:start}
 .workspace{--top:72px}
 .card,.actions{background:white;border:1px solid var(--line);border-radius:var(--radius);min-width:0}
@@ -101,7 +100,7 @@ details>summary{padding:9px 0;line-height:1.5;color:var(--blue);font-size:12px;f
 #leftMetric.complete{color:var(--green)}
 #preview{overflow:hidden}
 #preview .cardhead{padding:8px 13px}
-.viewer{height:clamp(280px,calc(100dvh - 420px),730px);position:relative;background:#f6f9fc}
+.viewer{height:clamp(320px,calc(100dvh - 330px),960px);position:relative;background:#e9eff8}
 @media(min-width:941px){
  .workspace[data-page=compare] .viewer{height:clamp(265px,calc(100dvh - 660px),500px)}
  .workspace[data-page=steps] .viewer{height:clamp(265px,calc(100dvh - 486px),580px)}
@@ -188,3 +187,24 @@ details>summary{padding:9px 0;line-height:1.5;color:var(--blue);font-size:12px;f
  .workspace.is-resizable{display:block}
  .viewer{height:360px}
 }
+
+.empty {
+  justify-items:center;
+  background:linear-gradient(0deg,#a0b8d42b 1px,transparent 1px),linear-gradient(90deg,#a0b8d42b 1px,transparent 1px),radial-gradient(ellipse,#fff,#e4edf9);
+  background-size:32px 32px,32px 32px,auto;
+}
+.empty svg {width:min(100%,520px);max-width:85%;height:clamp(85px,18vh,220px);margin-bottom:14px}
+@media screen and (min-width:941px){
+  .metrics {padding-block:10px}
+  .metric {display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+  .metric span {margin:0;font-size:13px}
+  .metric strong {font-size:18px}
+  .cardhead h2 {font-size:16px}
+  .is-resizable>#cargoInputsStack {max-height:calc(100dvh - 136px)}
+}
+@media(max-width:650px) {
+  .suite .suite-account,.topbar .brand {display:none}
+}
+
+#playSteps {background:var(--blue);color:white;margin-inline:6px}
+#stepRange {accent-color:var(--blue);cursor:pointer}

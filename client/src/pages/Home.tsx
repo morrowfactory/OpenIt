@@ -1,11 +1,12 @@
 import { lazy, Suspense, useState, useCallback, useRef, useMemo, useEffect } from "react";
+import "@/studio.css";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import {
-  Upload,
+  Ruler, Scissors, Expand, ZoomIn, ZoomOut, Crosshair,
   RotateCcw,
   Maximize2,
   Minimize2,
@@ -28,8 +29,7 @@ import {
   Save,
   Box,
   HelpCircle,
-  Zap,
-  Truck,
+  ArrowUpRight, Eye, EyeOff, Search, Zap,
 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
@@ -433,6 +433,13 @@ function HeaderAuth() {
 
 export default function Home() {
   const { t } = useI18n();
+  const [tool, setTool] = useState<"measure" | "section" | "explode" | null>(null);
+  const [cut, setCut] = useState(50);
+  const [distance, setDistance] = useState<number | null>(null);
+  const [selection, select] = useState<number | null>(null);
+  const [hidden, setHidden] = useState<Set<number>>(new Set());
+  const [filter, setFilter] = useState("");
+  const [loadingSample, setLoadingSample] = useState(false);
   const [meshData, setMeshData] = useState<ParsedMeshData | null>(null);
   const [dxfFileUrl, setDxfFileUrl] = useState<string | null>(null);
   const [dwgFileBuffer, setDwgFileBuffer] = useState<ArrayBuffer | null>(null);
@@ -679,9 +686,19 @@ export default function Home() {
   const toggleShareMut = trpc.userFiles.toggleShare.useMutation();
   const uploadThumbnailMut = trpc.userFiles.uploadThumbnail.useMutation();
 
+  const landing = status === "idle" || status === "error";
+  useEffect(() => {
+    setTool(null);
+    setCut(50);
+    setDistance(null);
+    select(null);
+    setHidden(new Set());
+    setFilter("");
+  }, [meshData]);
+
   const recordUpload = trpc.fileUpload.record.useMutation();
 
-  const handleFile = useCallback(async (file: File) => {
+  const handleFile = useCallback(async (file: File, sample = false) => {
     const ext = getFileExtension(file.name);
 
     // Determine category for tracking
@@ -717,8 +734,7 @@ export default function Home() {
       return;
     }
 
-    // Record supported file upload
-    recordUpload.mutate({
+    if (!sample) recordUpload.mutate({
       fileName: file.name,
       fileExt: ext,
       fileSize: file.size,
@@ -964,6 +980,19 @@ export default function Home() {
     }
   }, [meshQuality]);
 
+  async function openSample(name: string) {
+    setLoadingSample(true);
+    try {
+      const response = await fetch("/studio/" + name);
+      if (!response.ok || response.headers.get("content-type")?.includes("text/html")) throw new Error();
+      await handleFile(new File([await response.blob()], name), true);
+    } catch {
+      toast.error(t("home.parseFailed"));
+    } finally {
+      setLoadingSample(false);
+    }
+  }
+
   // Re-parse 3D file when quality changes
   const handleQualityChange = useCallback(async (newQuality: MeshQuality) => {
     if (newQuality === meshQuality) return;
@@ -1002,9 +1031,9 @@ export default function Home() {
       e.preventDefault();
       setIsDragOver(false);
       const file = e.dataTransfer.files[0];
-      if (file) handleFile(file);
+      if (file && !loadingSample) handleFile(file);
     },
-    [handleFile]
+    [handleFile, loadingSample]
   );
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -1019,9 +1048,9 @@ export default function Home() {
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
-      if (file) handleFile(file);
+      if (file && !loadingSample) handleFile(file);
     },
-    [handleFile]
+    [handleFile, loadingSample]
   );
 
   const formatFileSize = (bytes: number) => {
@@ -1139,152 +1168,81 @@ export default function Home() {
       />
       {/* Note: accept allows all files on iOS; extension validation is done in handleFile */}
 
-      {/* Header */}
-      <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container flex items-center justify-between h-16">
-          <Link href="/">
-            <div className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity">
-              <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center">
-                <FileBox className="w-5 h-5 text-primary-foreground" />
-              </div>
-              <div>
-                <div className="text-lg font-bold text-foreground tracking-tight">
-                  {t("brand.name")}
-                </div>
-                <p className="text-xs text-muted-foreground -mt-0.5">
-                  {t("brand.tagline")}
-                </p>
-              </div>
-            </div>
-          </Link>
-          <div className="flex items-center gap-3">
-            <LanguageSwitcher />
-            <a href="https://openit.cc/cargo/">
-              <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs border-emerald-200 text-emerald-700 hover:bg-emerald-50">
-                <Truck className="w-3.5 h-3.5" />
-                {t("home.cargoPlanner")}
-              </Button>
-            </a>
-            <Link href="/parts">
-              <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs border-blue-200 text-blue-700 hover:bg-blue-50">
-                <Box className="w-3.5 h-3.5" />
-                {t("home.parts")}
-              </Button>
-            </Link>
-
-            <HeaderAuth />
-          </div>
+      <header className="suite">
+        <a href="/" className="suite-logo">OpenIt</a>
+        <a href="/" aria-current="page">{t("brand.name") === "OpenIt" ? "CAD / 3D" : t("brand.name")}</a>
+        <a href="/cargo/" title={t("home.cargoPlanner")}>Open Cargo</a>
+        <div className="suite-account">
+          <Link href="/parts"><Box size={16}/>{t("home.parts")}</Link>
+          <LanguageSwitcher />
+          <Link href="/help" aria-label={t("home.help")}><HelpCircle size={18}/></Link>
+          <HeaderAuth />
         </div>
       </header>
 
-      <main className="container py-4 lg:py-5">
-        <section className="mb-3 overflow-hidden rounded-xl border border-blue-100 bg-white px-5 py-4 shadow-sm ring-1 ring-blue-50">
-          <div className="grid gap-3 lg:grid-cols-1 lg:items-center">
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge className="bg-blue-700 text-white hover:bg-blue-700">{t("home.badge.preview")}</Badge>
-                <Badge variant="outline" className="border-blue-200 bg-white text-blue-700">{t("home.badge.noInstall")}</Badge>
-                <Badge variant="outline" className="border-slate-200 bg-white text-slate-700">{t("home.badge.share")}</Badge>
-              </div>
-              <div className="space-y-2">
-                <h1 className="max-w-4xl text-2xl font-semibold tracking-tight text-slate-950 lg:text-[28px]">
-                  {t("home.heroTitle")}
-                </h1>
-                <p className="hidden">
-                  {t("home.heroHidden")}
-                </p>
-                <p className="max-w-4xl text-sm leading-5 text-slate-600">
-                  {t("home.heroBody")}
-                </p>
-                <div className="flex flex-wrap gap-1.5 text-xs text-slate-600">
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1">STP / STEP / STL</span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1">DWG / DXF</span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1">PDF / Word / Excel</span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1">ZIP / RAR / 7Z</span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1">JSON / Markdown</span>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" className="gap-2" onClick={triggerFileInput}>
-                  <Upload className="h-4 w-4" />
-                  {t("home.pickFile")}
-                </Button>
-                <Link href="/parts">
-                  <Button size="sm" variant="outline" className="gap-2 border-blue-200 bg-white text-blue-700 hover:bg-blue-50">
-                    <Box className="h-4 w-4" />
-                  {t("home.browseParts")}
-                  </Button>
-                </Link>
-                <a href="https://openit.cc/cargo/">
-                  <Button size="sm" variant="outline" className="gap-2 border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50">
-                    <Truck className="h-4 w-4" />
-                    {t("home.cargoPlanner")}
-                  </Button>
-                </a>
-              </div>
+      <main className={landing ? "studio-start" : "studio-work"}>
+        {!landing && <div className="studio-command">
+          <FileBox size={20}/><strong className="truncate me-auto">{fileName}</strong>
+          {viewerMode === "3d" && status === "ready" && (
+            <div className="studio-tools">
+              {([["measure", Ruler], ["section", Scissors], ["explode", Expand]] as const).map(([key, Icon]) => (
+                <button key={key} aria-pressed={tool === key}
+                  disabled={key === "explode" && meshCount < 2}
+                  onClick={() => setTool(tool === key ? null : key)}>
+                  <Icon size={16} />{t("studio." + key)}
+                </button>
+              ))}
             </div>
-            <div className="hidden grid-cols-2 gap-3 text-sm">
-              <div className="rounded-lg border bg-white p-4 shadow-sm">
-                <FileBox className="mb-3 h-5 w-5 text-blue-700" />
-                <div className="font-medium text-slate-950">30+ File Formats</div>
-                <p className="mt-1 text-xs leading-5 text-slate-500">3D, CAD, images, video, documents, and archives.</p>
-              </div>
-              <div className="rounded-lg border bg-white p-4 shadow-sm">
-                <Zap className="mb-3 h-5 w-5 text-blue-700" />
-                <div className="font-medium text-slate-950">Open in Browser</div>
-                <p className="mt-1 text-xs leading-5 text-slate-500">No CAD software needed.</p>
-              </div>
-              <div className="rounded-lg border bg-white p-4 shadow-sm">
-                <Share2 className="mb-3 h-5 w-5 text-blue-700" />
-                <div className="font-medium text-slate-950">Share Links</div>
-                <p className="mt-1 text-xs leading-5 text-slate-500">Generate share links for customers.</p>
-              </div>
-              <div className="rounded-lg border bg-white p-4 shadow-sm">
-                <HardDrive className="mb-3 h-5 w-5 text-blue-700" />
-                <div className="font-medium text-slate-950">File Management</div>
-                <p className="mt-1 text-xs leading-5 text-slate-500">Manage files, favorites, and requests.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6">
-          {/* Left: Viewer Area */}
-          <div className="space-y-4 overflow-hidden">
-            <Card className={`overflow-hidden ${isFullscreen ? "!rounded-none" : ""}`}>
+          )}
+          <Button disabled={status === "parsing"} onClick={triggerFileInput}><FolderOpen/>{t("home.pickFile")}</Button>
+        </div>}
+        <div className="studio-layout">
+          <div className="studio-stage">
+            <Card className="studio-frame">
               <div
                 ref={viewerContainerRef}
                 className={`relative bg-background ${
                   isFullscreen
                     ? "h-screen w-screen"
                     : status === "ready"
-                      ? "h-[calc(100vh-220px)] min-h-[500px] overflow-hidden"
+                      ? "h-[calc(100dvh-158px)] min-h-[500px] overflow-hidden"
                       : ""
                 }`}
               >
                 <Suspense fallback={<ViewerLoading />}>
-                {status === "idle" || status === "error" ? (
-                  <div
-                    className={`p-12 flex flex-col items-center justify-center cursor-pointer transition-all duration-200 ${
-                      isDragOver
-                        ? "bg-primary/5 border-2 border-dashed border-primary"
-                        : "bg-muted/30 border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5"
-                    }`}
-                    style={{ minHeight: "500px" }}
-                    onDrop={handleDrop}
-                    onDragOver={handleDragOver}
-                    onDragLeave={handleDragLeave}
-                    onClick={triggerFileInput}
-                  >
-                    <div className="w-20 h-20 rounded-2xl bg-primary/10 flex items-center justify-center mb-6">
-                      <Upload className="w-10 h-10 text-primary" />
+                {landing ? (
+                  <>
+                    <section className={isDragOver ? "studio-drop dragging" : "studio-drop"}
+                      onDrop={handleDrop} onDragOver={handleDragOver} onDragLeave={handleDragLeave}
+                      onClick={e => {
+                        if (!loadingSample && !(e.target as Element).closest("button, a")) triggerFileInput();
+                      }}>
+                      <img src="/studio/gearbox.webp" alt=""/>
+                      <div>
+                        <strong className="flex items-center gap-2 text-blue-700"><FolderOpen size={21}/>{t("brand.name")}</strong>
+                        <h1>{t("home.heroTitle")}</h1>
+                        <p>{t("home.dropBody")}</p>
+                        <div className="flex gap-3 flex-wrap my-5">
+                          <Button disabled={loadingSample} onClick={triggerFileInput}><FolderOpen/>{t("home.pickFile")}</Button>
+                          <Button asChild variant="outline"><Link href={isApproved ? "/profile" : "/parts"}><Box/>{t(isApproved ? "home.myFiles" : "home.parts")}</Link></Button>
+                        </div>
+                        <div className="text-sm text-slate-600">DWG · DXF · STEP · IGES · STL · PDF</div>
+                      </div>
+                    </section>
+                    {status === "error" && <p role="alert" className="p-4 text-destructive break-words">{errorMsg}</p>}
+                    <h2 className="mt-6 mb-3 text-xl font-semibold">{t("studio.examples")}</h2>
+                    <div className="studio-samples">
+                      {["drive.step","flange.dxf"].map(name => (
+                        <button key={name} disabled={loadingSample} onClick={() => openSample(name)}>
+                          <img alt="" src={name === "drive.step" ? "/studio/gearbox.webp" : "/studio/flange.svg"}/>
+                          <span>{name}<ArrowUpRight size={18}/></span>
+                        </button>
+                      ))}
+                      <a href="/cargo/"><img alt="" src="/studio/container.webp"/><span>Open Cargo · 40HQ <ArrowUpRight size={18}/></span></a>
                     </div>
-                    <h2 className="text-xl font-semibold text-foreground mb-2">
-                      {t("home.dropTitle")}
-                    </h2>
-                    <p className="text-muted-foreground text-center max-w-md mb-4">
-                      {t("home.dropBody")}
-                    </p>
-                    <div className="flex flex-wrap gap-2 justify-center">
+                    <details className="mt-5 text-sm">
+                      <summary className="cursor-pointer font-medium">{t("home.format")}</summary>
+                      <div className="grid gap-3 py-4 sm:grid-cols-2">
                       <div className="flex flex-wrap gap-1.5 items-center">
                         <span className="text-xs text-primary font-medium shrink-0">
                           3D:
@@ -1360,13 +1318,9 @@ export default function Home() {
                         <Badge variant="outline">.EML</Badge>
                         <Badge variant="outline">.MSG</Badge>
                       </div>
-                    </div>
-                    {status === "error" && (
-                      <div className="mt-6 p-4 bg-destructive/10 text-destructive rounded-lg text-sm max-w-md text-center">
-                        {errorMsg}
                       </div>
-                    )}
-                  </div>
+                    </details>
+                  </>
                 ) : status === "parsing" && viewerMode === "3d" ? (
                   <div
                     className="flex flex-col items-center justify-center bg-muted/30"
@@ -1450,9 +1404,27 @@ export default function Home() {
                 ) : viewerMode === "2d-dxf" ? (
                   <DxfViewerComponent fileUrl={dxfFileUrl} />
                 ) : (
-                  <ThreeViewer ref={threeViewerRef} meshData={meshData} />
+                  <ThreeViewer ref={threeViewerRef} meshData={meshData}
+                    selection={selection} hidden={hidden} exploded={tool === "explode"}
+                    section={tool === "section" ? cut : null}
+                    measuring={tool === "measure"} onDistance={setDistance}
+                  />
                 )}
                 </Suspense>
+                {status === "ready" && viewerMode === "3d" && <>
+                  <div className="studio-camera">
+                    <button title={t("studio.fit")} onClick={() => threeViewerRef.current?.resetView()}><Crosshair size={19}/></button>
+                    <button title="+" onClick={() => threeViewerRef.current?.zoom(0.8)}><ZoomIn size={19}/></button>
+                    <button title="−" onClick={() => threeViewerRef.current?.zoom(1.25)}><ZoomOut size={19}/></button>
+                  </div>
+                  {tool === "section" && <label className="studio-readout">
+                    X · {cut}% <input type="range" value={cut} onChange={e => setCut(e.target.valueAsNumber)}/>
+                  </label>}
+                  {tool === "measure" && <output className="studio-readout">
+                    {distance == null ? t("studio.pick") :
+                      "≈ " + distance.toFixed(2) + " " + (["step","stp","igs","iges"].includes(fileExt) ? "mm" : t("studio.units"))}
+                  </output>}
+                </>}
                 {/* Fullscreen toggle button — hidden for archive mode to avoid overlapping the action bar */}
                 {status === "ready" && viewerMode !== "archive" && (
                   <button
@@ -1510,7 +1482,7 @@ export default function Home() {
 
             {/* Controls hint */}
             {status === "ready" && (
-              <div className="flex items-center justify-center gap-6 text-xs text-muted-foreground">
+              <div className="studio-hints text-xs text-muted-foreground">
                 {viewerMode === "3d" ? (
                   <>
                     <span className="flex items-center gap-1.5">
@@ -1745,10 +1717,38 @@ export default function Home() {
             )}
           </div>
 
-          {/* Right: Info Panel */}
-          <div className="space-y-4">
+          <div className="studio-info space-y-4">
+            {status === "ready" && viewerMode === "3d" && meshData && (
+              <section className="studio-tree">
+                <h2 className="font-semibold mb-3">{t("studio.tree")} · {meshData.meshes.length}</h2>
+                <label className="flex gap-2 items-center border rounded px-2 py-1.5 mb-2">
+                  <Search size={16}/>
+                  <input className="min-w-0 flex-1" type="search" placeholder={t("studio.filter")} value={filter} onChange={e => setFilter(e.target.value)}/>
+                </label>
+                <div className="max-h-[36vh] overflow-auto">
+                  {meshData.meshes.map((mesh,i) => {
+                    const name = !mesh.name || mesh.name === "unnamed" ? t("home.part") + " " + (i + 1) : mesh.name;
+                    if (!name.toLowerCase().includes(filter.toLowerCase())) return null;
+                    const off = hidden.has(i);
+                    return <div className="flex items-center" key={i}>
+                      <button className="min-w-0 flex-1" disabled={off} aria-pressed={selection === i}
+                        onClick={() => select(selection === i ? null : i)}>
+                        <Box size={15}/><span className="truncate" title={name}>{name}</span>
+                      </button>
+                      <button aria-label={name} aria-pressed={!off} onClick={() => {
+                        const next = new Set(hidden);
+                        if (off) next.delete(i);
+                        else next.add(i);
+                        if (selection === i) select(null);
+                        setHidden(next);
+                      }}>{off ? <EyeOff size={16}/> : <Eye size={16}/>}</button>
+                    </div>;
+                  })}
+                </div>
+              </section>
+            )}
             {/* File Info */}
-            <Card>
+            {!landing && <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-medium flex items-center gap-2">
                   <Info className="w-4 h-4" />
@@ -1851,19 +1851,7 @@ export default function Home() {
                   </p>
                 )}
               </CardContent>
-            </Card>
-
-
-            {/* Action Buttons - prioritized position */}
-            {status === "ready" && (
-              <Button
-                className="w-full gap-2"
-                onClick={triggerFileInput}
-              >
-                <Upload className="w-4 h-4" />
-                {t("home.uploadAnother")}
-              </Button>
-            )}
+            </Card>}
 
             {/* Save & Share Actions (logged-in approved users) */}
             {status === "ready" && isLoggedIn && isApproved && !savedFileId && currentFileObj && viewerMode !== "email" && (
