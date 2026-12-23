@@ -56,6 +56,14 @@ Only after public acceptance succeeds does a final local hash/health check atomi
 
 After an accepted release, the workflow removes that run's exact uploaded package, checksum and archive-inspection sidecars. It then retains the three most recent accepted release transactions: the active version and two verified rollback versions. Older accepted backup directories and their matching staged-release directories are removed only after the current `.deploy-sha` and current `accepted` marker agree. Directory names must match the fixed `<40-character-sha>-<run-id>-<attempt>` format, and symlinked or irregular paths stop cleanup rather than broadening its scope. Failed, interrupted or unaccepted run directories remain available for diagnosis and are not counted as accepted versions. Cleanup is best-effort after finalization, so a cleanup error does not roll back an already accepted healthy release; the following inventory step exposes the retained counts and sizes. Do not apply the unrelated database backup's 14-day SQL retention to these artifacts.
 
+## 零件云图前端独立发布
+
+当页面兼容在役后端时，在 GitHub Actions 的 Deploy OpenIt 选择 `frontend_only`，指定最新 main 的完整提交号，可先选 `check_only` 做只读预检。与 `cargo_only` 互斥，均不选仍执行原整站流程及 PM2 身份检查。
+
+仅打包并原子交换 `dist/public`。不修改 `dist/index.js`、进程、Cargo、业务数据或服务端 `.deploy-sha`。核对本地哈希、两个域名的健康状态、首页、入口资源、字体、解析器、示例及 `/frontend-release.txt`。版本文件随前端切换，须同时确认该次工作流已验收并写入备份目录的 `accepted`。未通过时按原事务日志恢复前端。后续回滚已验收版本时，使用还原 PR 和同一发布选项。
+
+三版保留策略优先保留在役后端及分别在役的前端和 Cargo 事务。国内站继续按实际 Cargo 版本判断同步，单独发布国际站前端不会覆盖国内站。
+
 ## Cargo 独立发布
 
 当装柜页面和求解器兼容在役快照接口时，可在同一个工作流选择 `cargo_only`。仍须核对最新主线提交、完整构建、检查备份、两个域名的文件哈希和求解行为。上传范围仅含 `cargo/index.html`、`cargo/assets`、`cargo/solver`、生成的 `cargo/release.json` 和只在暂存区执行的校验脚本。生产只交换 `cargo` 目录，失败时只恢复该目录。全站服务、进程管理器及 `.deploy-sha` 均不改动。
