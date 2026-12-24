@@ -6,6 +6,7 @@ export { supportedLanguages, type Language } from "./ui";
 type Dictionary = Record<string, string>;
 
 const en: Dictionary = {
+  "about.link": "About us",
   "releases.link": "Release notes",
   "studio.examples": "Examples",
   "studio.tree": "Model components",
@@ -284,6 +285,7 @@ const en: Dictionary = {
 };
 
 const zh: Dictionary = {
+  "about.link": "关于我们",
   "releases.link": "发布日志",
   "studio.examples": "示例文件",
   "studio.tree": "模型结构",
@@ -666,7 +668,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    document.title = ui(zh["brand.name"]) + " - " + value.t("home.heroTitle");
+    document.title = location.pathname === "/about"
+      ? value.t("about.link") + " · " + value.t("brand.name") + " · " + value.t("home.cargoPlanner")
+      : ui(zh["brand.name"]) + " - " + value.t("home.heroTitle");
     document.querySelectorAll<HTMLMetaElement>('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]').forEach(meta => {
       meta.content = value.t("home.heroBody");
     });

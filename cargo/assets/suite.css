@@ -111,6 +111,10 @@
 }
 
 .cargo-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 24px;
   padding: 24px 16px;
   text-align: center;
   background: white;

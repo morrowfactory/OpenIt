@@ -1002,6 +1002,7 @@ window.cargoMessages = {
   "已选中": ["Selected", "Seleccionados", "Sélectionné", "Выбранный", "選ばれた", "ausgewählt", "اختياري"],
   "缺少": ["Missing", "desaparecidos", "disparu", "Неизвестный", "欠席", "Vermisst", "مفقود"],
   "三维视图容器": ["3D container", "Contenedores 3D", "Contenteur 3D", "3D контейнер", "3Dコンテナ", "3D Container", "حاوية 3D"],
+  "关于我们": ["About us", "Quiénes somos", "Qui sommes-nous ?", "О нас", "私たちについて", "Über uns", "من نحن"],
   "发布日志": ["Release notes", "Notas de versión", "Notes de version", "История версий", "リリースノート", "Versionshinweise", "سجل الإصدارات"],
   "语言": ["Language", "Idioma", "Langue", "Язык", "言語", "Sprache", "اللغة"],
   "设置产品与装载条件后，点击「生成装柜方案」": ["Set up your products and loading options, then click “Generate load plan”.", "Configura los productos y la carga y pulsa «Generar plan de carga».", "Définissez les produits et les paramètres, puis cliquez sur « Générer le plan ».", "Задайте товары и параметры, затем нажмите «Создать план загрузки».", "製品と積載条件を設定し、「積載計画を作成」を押してください。", "Produkte und Einstellungen festlegen und „Ladeplan erstellen“ wählen.", "حدد المنتجات وإعدادات التحميل، ثم اختر «إنشاء خطة التحميل»."],
