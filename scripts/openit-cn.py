@@ -7,6 +7,8 @@ import io
 import os
 from pathlib import Path
 import re
+import runpy
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -70,10 +72,31 @@ if len(header) == 3:
         os.replace('policy.tmp', policy)
         Path('active.tmp').write_text(sha + ' ' + digest)
         os.replace('active.tmp', active)
-    check(action in ('promote', 'status', 'plan', 'accept'))
+    check(action in ('promote', 'status', 'plan', 'accept', 'retire-48'))
     check(not policy.is_symlink() and hashlib.sha256(policy.read_bytes()).hexdigest() == digest)
     revision, installed = active.read_text().split()
     check(installed == digest)
+    if action == 'retire-48':
+        # 只在三版验收记录未变化时，处理已查明原因的 #48 失败构建。
+        check(revision == sha)
+        current = '0bfecc5ffc1fabd8c5a496d95593a499ff4cf398'
+        failed = '11becbccc38c2f02359749ce070517e2babdc363'
+        ledger = (state / 'accepted.json').read_bytes()
+        check(hashlib.sha256(ledger).hexdigest() == 'f33bc4e4aeb4127be537c7b56c21eae4d8fab0b0bea4c5567dbd3580bdd1d903')
+        check(failed.encode() not in ledger)
+        retention = runpy.run_path(str(policy))
+        retention['retain'](state, live, current, False)
+        target = state / ('before-' + failed)
+        size = 0
+        if os.path.lexists(str(target)):
+            actual, size = retention['inspect'](target, failed)
+            check(actual == 'bb414f9e2c1cc59aa03f3669f2e1463bb0d016bab61e78cb2e74ad6b3f8d5fcd')
+            check(shutil.rmtree.avoids_symlink_attacks)
+            shutil.rmtree(str(target))
+        check(not os.path.lexists(str(target)))
+        print('已核实诊断包不存在，清理字节', size)
+        print('retired=' + failed)
+        sys.exit(0)
     if action in ('promote', 'status'):
         check(revision == sha)
         print('active=' + revision + ' ' + installed)
