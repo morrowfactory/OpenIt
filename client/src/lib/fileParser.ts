@@ -1,4 +1,4 @@
-﻿import { readStep, type StepOptions } from "./stepReader";
+﻿import { readStep } from "./stepReader";
 import type { ParsedMeshData } from "@/components/ThreeViewer";
 import {
   getFileExtension,
@@ -188,14 +188,13 @@ export async function parseIgesFile(
 
 export async function parseFile(
   file: File,
-  quality: MeshQuality = "standard",
-  options?: StepOptions
+  quality: MeshQuality = "standard"
 ): Promise<{ data: ParsedMeshData; parseTime: number }> {
   const ext = getFileExtension(file.name);
   const startTime = performance.now();
 
   if (ext === "stp" || ext === "step") {
-    const data = await readStep(file, quality, options);
+    const data = await readStep(file, quality);
     return { data, parseTime: performance.now() - startTime };
   } else if (ext === "stl") {
     const buffer = await file.arrayBuffer();

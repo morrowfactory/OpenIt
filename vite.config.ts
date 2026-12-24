@@ -1,6 +1,7 @@
 import { jsxLocPlugin } from "@builder.io/vite-plugin-jsx-loc";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { defineConfig, type Plugin, type ViteDevServer } from "vite";
@@ -160,6 +161,11 @@ const plugins = [
 
 export default defineConfig({
   plugins,
+  define: {
+    "import.meta.env.OCCT_SHA256": JSON.stringify(createHash("sha256")
+      .update(fs.readFileSync(path.join(PROJECT_ROOT, "node_modules/occt-import-js/dist/occt-import-js.wasm")))
+      .digest("hex")),
+  },
   resolve: {
     dedupe: ["three"],
     alias: {

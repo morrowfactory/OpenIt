@@ -1,3 +1,4 @@
+import { getOcctBinary } from "./occtBinary";
 import type { ParsedMeshData } from "@/components/ThreeViewer";
 import type { MeshQuality } from "./fileMetadata";
 import type { StepBatch } from "./step.worker";
@@ -27,10 +28,10 @@ export function readStep(file: File, quality: MeshQuality, options: StepOptions 
     function cancel() {
       finish(new DOMException("Cancelled", "AbortError"));
     }
-    function next(worker: Worker, binary?: ArrayBuffer) {
+    function next(worker: Worker) {
       const batch = queue.at(-1);
       if (batch) {
-        worker.postMessage({ batch, quality, binary }, [batch.bytes.buffer]);
+        worker.postMessage({ batch, quality }, [batch.bytes.buffer]);
         queue.pop();
       } else {
         worker.terminate();
@@ -40,6 +41,11 @@ export function readStep(file: File, quality: MeshQuality, options: StepOptions 
     function start() {
       const worker = new Worker(new URL("./step.worker.ts", import.meta.url), { type: "module" });
       workers.add(worker);
+      getOcctBinary().then(binary => {
+        if (workers.has(worker)) worker.postMessage({ binary });
+      }).catch(() => {
+        if (workers.has(worker)) finish(new Error("三维解析引擎加载失败，请检查网络后重试。"));
+      });
       worker.onmessageerror = worker.onerror = () =>
         finish(new Error("三维解析中断，请关闭其他页面后重试。"));
       worker.onmessage = ({ data }) => {
@@ -51,11 +57,11 @@ export function readStep(file: File, quality: MeshQuality, options: StepOptions 
           // Show the lightest batch first, then schedule heavy work early.
           queue.sort((a, b) => a.bytes.length - b.bytes.length);
           queue.push(queue.shift()!);
-          next(worker, data.binary);
+          next(worker);
           const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0;
           if (memory >= 8 && navigator.hardwareConcurrency >= 4 && file.size <= 80 * 1024 * 1024) {
             try {
-              next(start(), data.binary);
+              next(start());
             } catch {
               // Browsers can limit the number of workers. The first worker drains the queue.
             }
