@@ -89,7 +89,7 @@ const css = `
 .pg .pg-items{display:grid;gap:4px;margin:7px 0}
 .pg .pg-mark{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:2px}
 .pg table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
-.pg th,.pg td{border-bottom:1px solid #dde4eb;text-align:left;padding:5px 3px;vertical-align:top}
+.pg th,.pg td{border-bottom:1px solid #dde4eb;text-align:start;padding:5px 3px;vertical-align:top}
 .pg th{color:#495a70;font-weight:500}
 .pg th:first-child{width:10%}
 .pg summary{cursor:pointer;color:#1459bd}
@@ -112,7 +112,7 @@ function floorMap(guide, list, selected) {
       const action = selected ? `type="button" data-step="${s.palletNumber}" aria-pressed="${selected === s}" aria-label="第 ${s.palletNumber} 托，${batchCount(s)}"` : '';
       return `<${tag} class="pg-slot" style="${pos}" ${action}>${number(s.palletNumber)}</${tag}>`;
     }).join('');
-    return `<div class="pg-row pg-between pg-note"><span>柜头 · ${upper ? '上托' : '底托'}</span><span>柜门${free == null ? '' : ' · 连续余长 ' + mm(free) + ' mm'}</span></div>
+    return `<div class="pg-row pg-between pg-note" dir="ltr"><span>柜头 · ${upper ? '上托' : '底托'}</span><span>柜门${free == null ? '' : ' · 连续余长 ' + mm(free) + ' mm'}</span></div>
       <div class="pg-floor" style="aspect-ratio:${Number(l)}/${Number(w)}">${slots}</div>`;
   });
   return contents.join('');
@@ -275,8 +275,8 @@ export function renderPalletGuide(host, input, result, onSelect) {
     <div class="pg-wrap">${deckSummary(guide)}
       ${input.pallet.topOff?.enabled ? `<div class="pg-note">码法仅指进柜前整托。${topOffNotice}</div>` : ''}
       <div class="pg-row">
-      <select aria-label="作业货柜">${[...cabinets].map(([ci, list]) => `<option value="${ci}">${cabinetSummary(list)}</option>`).join('')}</select>
-      <select aria-label="查看托号"></select></div><div class="pg-map"></div><div class="pg-detail" aria-live="polite"></div>
+      <select aria-label="作业货柜">${[...cabinets].map(([ci, list]) => `<option value="${ci}">柜 ${ci + 1}</option>`).join('')}</select>
+      <select aria-label="查看托号"></select></div><div class="pg-note pg-summary"></div><div class="pg-map"></div><div class="pg-detail" aria-live="polite"></div>
       ${result.unloaded.length ? `<details><summary>未装原因</summary>${remainder(guide)}</details>` : ''}
     </div></section>`;
   const [container, pallet] = host.querySelectorAll('select');
@@ -288,6 +288,7 @@ export function renderPalletGuide(host, input, result, onSelect) {
     const list = cabinets.get(step.containerIndex), p = step.pattern;
     if (current?.containerIndex !== step.containerIndex) {
       container.value = String(step.containerIndex);
+      host.querySelector('.pg-summary').textContent = cabinetSummary(list);
       pallet.innerHTML = list.map(s => `<option value="${s.palletNumber}">第 ${s.palletNumber} 托 · ${batchCount(s)}</option>`).join('');
       map.innerHTML = floorMap(guide, list, step);
     } else {
@@ -302,8 +303,8 @@ export function renderPalletGuide(host, input, result, onSelect) {
     detail.innerHTML = `<div class="pg-row pg-between"><b>码法 ${p.id} · 全单 ${p.uses} 托</b>
       <span>组 ${step.priorityGroup} · ${order(list, step)} · 托底 (${mm(step.x)}, ${mm(step.y)}, ${mm(step.z)}) mm</span></div>
       <div class="pg-figure"><div class="pg-info">${inventory(guide, p)}<div class="pg-note">${dimensions(guide, p)}</div>
-        <select aria-label="托面俯视图层">${allColumns ? '<option value="">俯视 · 列号 × 箱数</option>' : ''}
-        ${levels.map(z => `<option value="${z}">箱底距托面 ${z} mm · 列号</option>`).join('')}</select>
+        <div class="pg-note">箱底距托面</div><select aria-label="托面俯视图层">${allColumns ? '<option value="">俯视 · 列号 × 箱数</option>' : ''}
+        ${levels.map(z => `<option value="${z}">${z} mm · 列号</option>`).join('')}</select>
       </div><div class="pg-view"></div></div>
       <details><summary>各列位置与朝向 · ${p.columns.length} 列</summary>${columnTable(guide, p)}</details>
       ${extraTable(guide, list, step)}`;

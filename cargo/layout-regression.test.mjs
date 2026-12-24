@@ -117,3 +117,13 @@ test("分享、导出、作业指导只能使用当前有效结果，切回总�
   enableActions();
   assert.ok(buttons.every(id=>cargoEl(id).disabled));
 });
+
+test("分栏拖动以输入栏所在侧为起点，切换阿拉伯语后沿右边计算", () => {
+  const workspace = { getBoundingClientRect: () => ({ left: 10, right: 1210 }) };
+  const document = { documentElement: { dir: "ltr" } };
+  const source = html.slice(html.indexOf("function panelWidthAt"), html.indexOf("workspaceSplitter.addEventListener('pointerdown'"));
+  const widthAt = vm.runInNewContext(source + ";panelWidthAt", { workspace, document });
+  assert.equal(widthAt(410), 400);
+  document.documentElement.dir = "rtl";
+  assert.equal(widthAt(810), 400);
+});
