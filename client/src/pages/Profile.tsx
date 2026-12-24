@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
+import { StorageQuota } from "@/components/StorageQuota";
 import { Separator } from "@/components/ui/separator";
 import {
   AlertDialog,
@@ -22,7 +22,6 @@ import {
   User,
   Mail,
   Calendar,
-  HardDrive,
   FileBox,
   Trash2,
   Share2,
@@ -327,6 +326,8 @@ function FavoritesSection() {
   );
 }
 
+const mobileTabClass = "flex min-w-0 flex-col items-center justify-center gap-1.5 px-1 py-2 rounded-md text-xs font-medium transition-colors [overflow-wrap:anywhere] sm:flex-row sm:text-sm";
+
 export default function Profile() {
   useI18n();
   const { emailUser, isLoggedIn, isLoading: authLoading, isApproved, isPending, isRejected } = useEmailAuth();
@@ -451,10 +452,6 @@ export default function Profile() {
 
   const totalPages = Math.ceil((filesData?.total || 0) / pageSize);
 
-  // Quota calculations
-  const fileCountPercent = quota ? Math.min((quota.fileCount / quota.maxFiles) * 100, 100) : 0;
-  const sizePercent = quota ? Math.min((quota.totalSize / quota.maxTotalSize) * 100, 100) : 0;
-
   const statusBadge = isPending ? (
     <Badge variant="outline" className="text-yellow-600 border-yellow-300">{ui("待审核")}</Badge>
   ) : isApproved ? (
@@ -474,11 +471,11 @@ export default function Profile() {
 
         {/* Mobile Tab Navigation */}
         {isMobile && (
-          <div className="flex items-center gap-1 p-1 bg-muted rounded-lg">
+          <div className="grid grid-cols-3 items-stretch gap-1 p-1 bg-muted rounded-lg">
             <button
               onClick={() => setActiveTab("files")}
               className={cn(
-                "flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium transition-colors",
+                mobileTabClass,
                 activeTab === "files" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -488,7 +485,7 @@ export default function Profile() {
             <button
               onClick={() => setActiveTab("favorites")}
               className={cn(
-                "flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium transition-colors",
+                mobileTabClass,
                 activeTab === "favorites" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -498,7 +495,7 @@ export default function Profile() {
             <button
               onClick={() => setActiveTab("profile")}
               className={cn(
-                "flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium transition-colors",
+                mobileTabClass,
                 activeTab === "profile" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -706,43 +703,7 @@ export default function Profile() {
         {/* Tab: My Files */}
         {activeTab === "files" && (
         <>
-        {/* Storage Quota */}
-        {isApproved && quota && (
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <HardDrive className="w-4 h-4" />
-                {ui("存储配额")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {/* File count */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">{ui("文件数量")}</span>
-                  <span className="font-medium">
-                    {quota.fileCount} / {quota.maxFiles} {ui("个")} </span>
-                </div>
-                <Progress value={fileCountPercent} className="h-2.5" />
-              </div>
-
-              {/* Storage size */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">{ui("存储空间")}</span>
-                  <span className="font-medium">
-                    {formatFileSize(quota.totalSize)} / {formatFileSize(quota.maxTotalSize)}
-                  </span>
-                </div>
-                <Progress value={sizePercent} className="h-2.5" />
-              </div>
-
-              <p className="text-xs text-muted-foreground">
-                {ui("单个文件最大")} {formatFileSize(quota.maxSingleFile)}
-              </p>
-            </CardContent>
-          </Card>
-        )}
+        {isApproved && quota && <StorageQuota quota={quota} />}
 
         {/* Pending/Rejected notice */}
         {isPending && (
@@ -802,7 +763,7 @@ export default function Profile() {
                   </Button>
                 )}
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <Button
                   variant={fileCategory === "" ? "default" : "outline"}
                   size="sm"

@@ -150,15 +150,18 @@
   border-inline-end: 1px solid #d1dae7;
   padding: 16px;
 }
+.studio-work .studio-info > * {
+  flex-shrink: 0;
+}
 .studio-work .studio-info > [data-slot="card"] {
-  padding: 16px 0;
+  padding: 16px 0 0;
   border: 0;
   border-top: 1px solid #dce3ef;
   border-radius: 0;
   box-shadow: none;
   gap: 4px;
 }
-.studio-info [data-slot="card"] > div {
+.studio-work .studio-info > [data-slot="card"] > div {
   padding-inline: 0;
 }
 .studio-tree button {

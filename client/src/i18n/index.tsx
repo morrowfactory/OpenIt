@@ -255,7 +255,7 @@ const en: Dictionary = {
   "home.storageQuota": "Storage quota",
   "home.fileCount": "File count",
   "home.usedSpace": "Used space",
-  "home.singleFileLimit": "Single file limit:",
+  "home.singleFileLimit": "Max. file size:",
   "home.seoTitle": "Online CAD, 3D model, and engineering document preview",
   "home.seoBody": "OpenIt helps teams quickly open common engineering files from customers, suppliers, and internal collaboration. Preview 3D models, CAD drawings, PDFs, Word, Excel, images, videos, archives, and email attachments in the browser.",
   "home.supportedFormats": "Supported formats",

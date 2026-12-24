@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { StorageQuota } from "@/components/StorageQuota";
 import { Progress } from "@/components/ui/progress";
 import {
   Ruler, Scissors, Expand, ZoomIn, ZoomOut, Crosshair,
@@ -26,7 +27,6 @@ import {
   Copy,
   Check,
   FolderOpen,
-  HardDrive,
   Save,
   Box,
   HelpCircle,
@@ -1723,7 +1723,7 @@ export default function Home() {
             )}
           </div>
 
-          <div className="studio-info space-y-4">
+          <div className="studio-info flex flex-col gap-4">
             {status === "ready" && viewerMode === "3d" && meshData && (
               <section className="studio-tree">
                 <h2 className="font-semibold mb-3">{t("studio.tree")} · {meshData.meshes.length}</h2>
@@ -2020,17 +2020,13 @@ export default function Home() {
 
             {/* My files link */}
             {isLoggedIn && isApproved && (
-              <Link href="/profile">
-                <Button variant="outline" className="w-full gap-2">
+              <Button asChild variant="outline" className="w-full gap-2">
+                <Link href="/profile">
                   <FolderOpen className="w-4 h-4" />
                   {t("home.myFiles")}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             )}
-
-
-
-
 
             {/* PDF Info */}
             {status === "ready" && viewerMode === "pdf" && (
@@ -2199,34 +2195,7 @@ export default function Home() {
               </Card>
             )}
 
-            {/* Quota Progress Bar (logged-in approved users) */}
-            {isLoggedIn && isApproved && quota && (
-              <Card>
-                <CardContent className="pt-4 pb-3 space-y-3">
-                  <div className="flex items-center gap-2 mb-1">
-                    <HardDrive className="w-4 h-4 text-primary" />
-                    <span className="text-sm font-medium">{t("home.storageQuota")}</span>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>{t("home.fileCount")}</span>
-                      <span>{quota.fileCount} / {quota.maxFiles}</span>
-                    </div>
-                    <Progress value={quota.maxFiles > 0 ? (quota.fileCount / quota.maxFiles) * 100 : 0} className="h-2" />
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>{t("home.usedSpace")}</span>
-                      <span>{(quota.totalSize / 1024 / 1024).toFixed(1)} MB / {(quota.maxTotalSize / 1024 / 1024).toFixed(0)} MB</span>
-                    </div>
-                    <Progress value={quota.maxTotalSize > 0 ? (quota.totalSize / quota.maxTotalSize) * 100 : 0} className="h-2" />
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {t("home.singleFileLimit")} {(quota.maxSingleFile / 1024 / 1024).toFixed(0)} MB
-                  </div>
-                </CardContent>
-              </Card>
-            )}
+            {isLoggedIn && isApproved && quota && <StorageQuota quota={quota} />}
 
             {/* Share button (after save) */}
             {savedFileId && !shareLink && (
@@ -2261,7 +2230,7 @@ export default function Home() {
                     <input
                       readOnly
                       value={shareLink}
-                      className="flex-1 text-xs bg-background border rounded px-2 py-1.5 truncate"
+                      className="min-w-0 flex-1 text-xs bg-background border rounded px-2 py-1.5 truncate"
                     />
                     <Button
                       variant="outline"
@@ -2283,12 +2252,12 @@ export default function Home() {
             )}
 
             {/* Help Guide Link */}
-            <Link href="/help">
-              <Button variant="outline" className="w-full gap-2 text-muted-foreground hover:text-foreground">
+            <Button asChild variant="outline" className="w-full gap-2 text-muted-foreground hover:text-foreground">
+              <Link href="/help">
                 <HelpCircle className="w-4 h-4" />
                 {t("home.help")}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </div>
         <section className="mt-10 border-t pt-8" aria-labelledby="cloudparts-seo-title">

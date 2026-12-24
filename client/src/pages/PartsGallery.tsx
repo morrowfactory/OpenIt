@@ -207,7 +207,7 @@ export default function PartsGallery() {
             <Link href="/profile">
               <Button variant="ghost" size="sm" className="gap-1.5">
                 <User className="h-4 w-4" />
-                {emailUser?.nickname || ui("个人中心")}
+                <span className="max-w-28 truncate">{emailUser?.nickname || ui("个人中心")}</span>
               </Button>
             </Link>
           ) : (
