@@ -46,7 +46,9 @@ export function renderNotes(template, live, commits, product, sha, mode, current
     assert.ok(commit && commit.order > commits.get(baseline).order && commit.order < last,
       '日志含重复、非主线或乱序版本');
     last = commit.order;
-    const message = summary(commit, product).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    const message = summary(commit, product)
+      .replace(/Open Cargo(?: Planner)?/g, '装柜助手')
+      .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     return '<li><time>' + commit.date + '</time><span>' + commit.version +
       ' <code>' + id.slice(0, 7) + '</code></span><p>' + message + '</p></li>';
   });

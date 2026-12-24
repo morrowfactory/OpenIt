@@ -1177,7 +1177,7 @@ export default function Home() {
       <header className="suite">
         <a href="/" className="suite-logo">OpenIt</a>
         <a href="/" aria-current="page">{t("brand.name") === "OpenIt" ? "CAD / 3D" : t("brand.name")}</a>
-        <a href="/cargo/" title={t("home.cargoPlanner")}>Open Cargo</a>
+        <a href="/cargo/">{t("home.cargoPlanner")}</a>
         <div className="suite-account">
           <Link href="/parts"><Box size={16}/>{t("home.parts")}</Link>
           <LanguageSwitcher />
@@ -1244,7 +1244,7 @@ export default function Home() {
                           <span>{name}<ArrowUpRight size={18}/></span>
                         </button>
                       ))}
-                      <a href="/cargo/"><img alt="" src="/studio/container.webp"/><span>Open Cargo · 40HQ <ArrowUpRight size={18}/></span></a>
+                      <a href="/cargo/"><img alt="" src="/studio/container.webp"/><span>{t("home.cargoPlanner")} · 40HQ <ArrowUpRight size={18}/></span></a>
                     </div>
                     <details className="mt-5 text-sm">
                       <summary className="cursor-pointer font-medium">{t("home.format")}</summary>
