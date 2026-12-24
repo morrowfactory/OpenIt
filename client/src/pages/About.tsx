@@ -5,7 +5,7 @@ import stories from "@/i18n/about.json";
 export default function About() {
   const { t, language } = useI18n();
   const story = stories[language];
-  const companyUrl = location.hostname === "openit.coriton.cn"
+  const companyUrl = language === "zh"
     ? "https://www.coriton.cn/"
     : "https://www.coriton.com/";
 
