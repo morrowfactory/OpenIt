@@ -79,7 +79,7 @@ export async function parseStepFile(
   });
 
   if (!result.success) {
-    throw new Error("Failed to parse STEP file");
+    throw new Error("无法解析 STEP 文件，请检查文件是否完整，或重新导出后再试。");
   }
 
   return {

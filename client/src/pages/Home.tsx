@@ -1,3 +1,4 @@
+import { loadStepSample } from "@/lib/stepSample";
 import { uiError } from "@/i18n/ui";
 import { lazy, Suspense, useState, useCallback, useRef, useMemo, useEffect } from "react";
 import "@/studio.css";
@@ -704,7 +705,7 @@ export default function Home() {
 
   const recordUpload = trpc.fileUpload.record.useMutation();
 
-  const handleFile = useCallback(async (file: File, sample = false) => {
+  const handleFile = useCallback(async (file: File, sample = false, preview?: ParsedMeshData) => {
     const ext = getFileExtension(file.name);
 
     // Determine category for tracking
@@ -967,7 +968,9 @@ export default function Home() {
       setStatus("parsing");
 
       try {
-        const { data, parseTime: pt } = await parseMeshFile(file, meshQuality);
+        const { data, parseTime: pt } = preview
+          ? { data: preview, parseTime: 0 }
+          : await parseMeshFile(file, meshQuality);
         setMeshData(data);
         setParseTime(pt);
         setMeshCount(data.meshes.length);
@@ -988,12 +991,19 @@ export default function Home() {
 
   async function openSample(name: string) {
     setLoadingSample(true);
+    setErrorMsg("");
     try {
+      if (name === "drive.step") {
+        const { file, data } = await loadStepSample(meshQuality);
+        await handleFile(file, true, data);
+        return;
+      }
       const response = await fetch("/studio/" + name);
       if (!response.ok || response.headers.get("content-type")?.includes("text/html")) throw new Error();
       await handleFile(new File([await response.blob()], name), true);
     } catch {
-      toast.error(t("home.parseFailed"));
+      setStatus("error");
+      setErrorMsg("示例文件未能完整加载，请检查网络后重试。");
     } finally {
       setLoadingSample(false);
     }
@@ -1604,11 +1614,13 @@ export default function Home() {
                       <span className="text-muted-foreground">{t("home.vertex")}</span>
                       <span className="font-medium">{vertexCount.toLocaleString()}</span>
                     </span>
-                    <span className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                      <span className="text-muted-foreground">{t("home.parse")}</span>
-                      <span className="font-medium">{(parseTime / 1000).toFixed(2)}s</span>
-                    </span>
+                    {parseTime > 0 && (
+                      <span className="flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+                        <span className="text-muted-foreground">{t("home.parse")}</span>
+                        <span className="font-medium">{(parseTime / 1000).toFixed(2)}s</span>
+                      </span>
+                    )}
                     {["stp", "step", "igs", "iges"].includes(fileExt) && (
                       <span className="flex items-center gap-1.5 ml-auto">
                         <Zap className="w-3.5 h-3.5 text-muted-foreground" />

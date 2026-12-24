@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadStepSample } from "../client/src/lib/stepSample";
 
 const root = path.resolve(import.meta.dirname, "..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
@@ -32,5 +33,38 @@ describe("self-hosted CAD viewer assets", () => {
     expect(syncScript).not.toMatch(
       /arial\.woff|simhei\.woff|simsun\.woff|simkai\.woff/
     );
+  });
+});
+
+describe("STEP 示例", () => {
+  const source = read("client/public/studio/drive.step");
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("标准精度直接使用预览，保留真实原件供保存和切换精度", async () => {
+    const data = { meshes: [{ attributes: { position: { array: [0, 0, 0] } }, index: { array: [0] } }] };
+    const fetch = vi.fn().mockResolvedValue(Response.json({ source, data }));
+    vi.stubGlobal("fetch", fetch);
+    const sample = await loadStepSample("standard");
+    expect(sample.data).toEqual(data);
+    expect(await sample.file.text()).toBe(source);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("预览损坏时绕过缓存获取原件", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response("incomplete"))
+      .mockResolvedValueOnce(new Response(source));
+    vi.stubGlobal("fetch", fetch);
+    const sample = await loadStepSample("standard");
+    expect(sample.data).toBeUndefined();
+    expect(await sample.file.text()).toBe(source);
+    expect(fetch).toHaveBeenLastCalledWith("/studio/drive.step", { cache: "no-store" });
+  });
+
+  it("高精度直接读原件，截断内容不得送入解析器", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(source.slice(0, 8192)));
+    vi.stubGlobal("fetch", fetch);
+    await expect(loadStepSample("high")).rejects.toThrow("Incomplete drive.step");
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -4,7 +4,7 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "assets:sync": "node scripts/sync-viewer-assets.mjs",
+    "assets:sync": "node scripts/sync-viewer-assets.mjs && tsx scripts/build-step-sample.ts",
     "predev": "pnpm assets:sync",
     "dev": "cross-env NODE_ENV=development tsx watch server/_core/index.ts",
     "prebuild": "pnpm assets:sync",
