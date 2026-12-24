@@ -4,8 +4,9 @@ const invalid = "无法完整生成装配体，请尝试导出较小的子装配
 
 export function splitAssembly(bytes: Uint8Array, limit = 5 * 1024 * 1024) {
   // Do not re-encode binary, non-ASCII, commented or multi-section input.
-  if (bytes.some(b => b > 127)) return;
-  const text = new TextDecoder().decode(bytes);
+  // Leave a BOM visible to the ASCII check. Avoid a JS callback per byte.
+  const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+  if (/[^\x00-\x7f]/.test(text)) return;
   const start = text.indexOf("DATA;") + 5;
   if (start < 5 || text.includes("/*") || text.includes("DATA;", start)) return;
   const header = text.slice(0, start);
@@ -114,7 +115,9 @@ export function splitAssembly(bytes: Uint8Array, limit = 5 * 1024 * 1024) {
       }
       lines.set(id, line);
       size += line.length;
-      for (const ref of references(line)) stack.push(ref);
+      if (line.indexOf("#", 1) !== -1) {
+        for (const ref of references(line)) stack.push(ref);
+      }
     }
     return { lines, size };
   }

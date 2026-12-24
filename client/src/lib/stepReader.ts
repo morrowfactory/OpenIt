@@ -8,6 +8,19 @@ export type StepOptions = {
   onProgress?: (current: number, total: number, preview: ParsedMeshData) => void;
 };
 
+// Each OCCT worker retains its own WASM heap. Bound parallelism by the
+// largest batches, even if the source file itself is relatively small.
+function workerLimit(file: File, quality: MeshQuality, sorted: StepBatch[]) {
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0;
+  const cores = navigator.hardwareConcurrency ?? 0;
+  const MiB = 1024 * 1024;
+  if (memory < 8 || cores < 4 || file.size > 80 * MiB) return 1;
+  if (cores < 8 || quality === "high" || file.size > 64 * MiB || sorted.length < 6) return 2;
+  const largest = sorted.slice(-3);
+  return largest[2].bytes.length <= 12 * MiB &&
+    largest.reduce((sum, batch) => sum + batch.bytes.length, 0) <= 22 * MiB ? 3 : 2;
+}
+
 export function readStep(file: File, quality: MeshQuality, options: StepOptions = {}) {
   return new Promise<ParsedMeshData>((resolve, reject) => {
     const { signal, onProgress } = options;
@@ -56,14 +69,15 @@ export function readStep(file: File, quality: MeshQuality, options: StepOptions 
           total = queue.length;
           // Show the lightest batch first, then schedule heavy work early.
           queue.sort((a, b) => a.bytes.length - b.bytes.length);
+          const limit = workerLimit(file, quality, queue);
           queue.push(queue.shift()!);
           next(worker);
-          const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0;
-          if (memory >= 8 && navigator.hardwareConcurrency >= 4 && file.size <= 80 * 1024 * 1024) {
+          while (queue.length && workers.size < limit) {
             try {
               next(start());
             } catch {
-              // Browsers can limit the number of workers. The first worker drains the queue.
+              // Already running workers can drain the rest of the queue.
+              break;
             }
           }
           return;
