@@ -79,6 +79,10 @@ Only after public acceptance succeeds does a final local hash/health check atomi
 
 After an accepted release, the workflow removes that run's exact uploaded package, checksum and archive-inspection sidecars. It then retains the three most recent accepted release transactions: the active version and two verified rollback versions. Older accepted backup directories and their matching staged-release directories are removed only after the current `.deploy-sha` and current `accepted` marker agree. Directory names must match the fixed `<40-character-sha>-<run-id>-<attempt>` format, and symlinked or irregular paths stop cleanup rather than broadening its scope. Failed, interrupted or unaccepted run directories remain available for diagnosis and are not counted as accepted versions. Cleanup is best-effort after finalization, so a cleanup error does not roll back an already accepted healthy release; the following inventory step exposes the retained counts and sizes. Do not apply the unrelated database backup's 14-day SQL retention to these artifacts.
 
+## 国际站历史失败包
+
+`openit-diagnostics.yml` 沿用国际站环境和发布锁。指定当前 main，留空摘要时只读。仅核查 V260824.1（`2f1e3d2`）、V260922.5（`975f742`）和 V261223.1（`898cbc6`）三个失败运行。按部署时的命名规则识别构建、备份、上传包及校验文件。确认恢复证据、可删除范围和摘要后，使用同一主线提交传入 `plan_sha256` 执行。不会重发网站、清理已验收事务或按时间批量清理其他目录。若文件变更或无法核实，保留并调查。
+
 ## 零件云图前端独立发布
 
 当页面兼容在役后端时，在 GitHub Actions 的 Deploy OpenIt 选择 `frontend_only`，指定最新 main 的完整提交号，可先选 `check_only` 做只读预检。与 `cargo_only` 互斥，均不选仍执行原整站流程及 PM2 身份检查。

@@ -11,6 +11,7 @@ on:
       - '.github/workflows/promote-cn.yml'
       - 'scripts/openit*cn*.py'
       - '.github/workflows/deploy-openit.yml'
+      - '.github/workflows/openit-diagnostics.yml'
       - '.github/workflows/cargo-ci.yml'
   push:
     branches: [main]
@@ -23,6 +24,7 @@ on:
       - '.github/workflows/promote-cn.yml'
       - 'scripts/openit*cn*.py'
       - '.github/workflows/deploy-openit.yml'
+      - '.github/workflows/openit-diagnostics.yml'
       - '.github/workflows/cargo-ci.yml'
 
 permissions:
@@ -40,3 +42,4 @@ jobs:
       - run: node --test cargo/*regression.test.mjs
       - run: node --test scripts/cargo-release-regression.test.mjs scripts/release-notes.test.mjs
       - run: python3 scripts/openit_cn_test.py
+      - run: python3 scripts/cargo-release-diagnostics.test.py

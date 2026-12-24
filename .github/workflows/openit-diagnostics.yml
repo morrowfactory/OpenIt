@@ -1,0 +1,65 @@
+name: 国际站历史失败包核查
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: 当前 main 完整提交号
+        required: true
+        type: string
+      plan_sha256:
+        description: 留空只读。清理时填写已复核的本次盘点摘要
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: production-openit-cc
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/main' && inputs.release_sha == github.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: production-openit-cc
+    env:
+      SHA: ${{ github.sha }}
+      PLAN: ${{ inputs.plan_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: 核对脚本与线上版本
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SHA"
+          [[ -z "$PLAN" || "$PLAN" =~ ^[a-f0-9]{64}$ ]]
+          python3 -m py_compile scripts/cargo-release-diagnostics.py
+          for host in openit.cc www.openit.cc; do
+            curl -fsSL --retry 2 "https://$host/healthz" | jq -e '.ok and .service=="openit"'
+          done
+      - name: 核实三份在役记录，按盘点摘要处理已排除故障的包
+        env:
+          HOST: ${{ secrets.OPENIT_DEPLOY_HOST }}
+          PORT: ${{ secrets.OPENIT_DEPLOY_PORT }}
+          USERNAME_SSH: ${{ secrets.OPENIT_DEPLOY_USER }}
+          ROOT: ${{ secrets.OPENIT_WEB_ROOT }}
+          KEY: ${{ secrets.OPENIT_DEPLOY_SSH_KEY }}
+          PIN: ${{ secrets.OPENIT_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test "$ROOT" = /www/wwwroot/openit.cc
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$PIN" > "$RUNNER_TEMP/known"
+          unset KEY PIN
+          remote() {
+            ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+              -o UserKnownHostsFile="$RUNNER_TEMP/known" -i "$RUNNER_TEMP/key" -p "$PORT" "$USERNAME_SSH@$HOST" "$1"
+          }
+          preflight() {
+            remote "bash -s -- preflight '$SHA' '$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT' frontend" < scripts/cargo-release-install.sh
+          }
+          preflight
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SHA"
+          remote "python3 -I - '$PLAN'" < scripts/cargo-release-diagnostics.py | tee -a "$GITHUB_STEP_SUMMARY"
+          preflight
