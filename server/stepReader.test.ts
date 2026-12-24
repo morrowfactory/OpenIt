@@ -1,6 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { readStep } from "../client/src/lib/stepReader";
 
+vi.mock("../client/src/lib/occtBinary", () => ({
+  getOcctBinary: async () => new ArrayBuffer(8),
+}));
+
 const draw = (id: number) => ({ id, meshes: [{ name: String(id) }] });
 function setup(memory: number) {
   const workers: MockWorker[] = [];
@@ -19,7 +23,7 @@ function setup(memory: number) {
     signal: controller.signal, onProgress,
   });
   const batches = [20, 30, 10].map((size, id) => ({ id, bytes: new Uint8Array(size) }));
-  workers[0].send({ batches, binary: new ArrayBuffer(8) });
+  workers[0].send({ batches });
   return { workers, promise, onProgress, controller };
 }
 

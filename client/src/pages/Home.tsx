@@ -1,5 +1,5 @@
 import { loadStepSample } from "@/lib/stepSample";
-import type { StepOptions } from "@/lib/stepReader";
+import { readStep, type StepOptions } from "@/lib/stepReader";
 import { ui, uiError } from "@/i18n/ui";
 import { lazy, Suspense, useState, useCallback, useRef, useMemo, useEffect } from "react";
 import "@/studio.css";
@@ -54,7 +54,8 @@ import { chunkedUpload, type UploadProgress } from "@/lib/chunkedUpload";
 import { captureVideoThumbnail, captureVideoThumbnailFromUrl } from "@/lib/videoThumbnail";
 import { SiteFooter } from "@/components/SiteChrome";
 
-const ThreeViewer = lazy(() => import("@/components/ThreeViewer"));
+const loadThreeViewer = () => import("@/components/ThreeViewer");
+const ThreeViewer = lazy(loadThreeViewer);
 const DxfViewerComponent = lazy(() => import("@/components/DxfViewerComponent"));
 const DwgViewerComponent = lazy(() => import("@/components/DwgViewerComponent"));
 const PdfViewer = lazy(() => import("@/components/PdfViewer"));
@@ -76,8 +77,14 @@ function ViewerLoading() {
 }
 
 async function parseMeshFile(file: File, quality: MeshQuality, options?: StepOptions) {
+  if (["stp", "step"].includes(getFileExtension(file.name))) {
+    const start = performance.now();
+    const data = readStep(file, quality, options);
+    void loadThreeViewer().catch(() => {}); // React.lazy handles errors when rendering.
+    return { data: await data, parseTime: performance.now() - start };
+  }
   const { parseFile } = await import("@/lib/fileParser");
-  return parseFile(file, quality, options);
+  return parseFile(file, quality);
 }
 
 function getRemotePreviewUrl(url: string): string {

@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -67,12 +68,25 @@ for (const [sourceName, targetName, license, packageName] of assets) {
   const bytes = await readFile(source);
   await mkdir(path.dirname(target), { recursive: true });
   await copyFile(source, target);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  if (packageName === "occt-import-js") {
+    const compressed = gzipSync(bytes, { level: 9 });
+    const name = targetName + "." + sha256.slice(0, 16) + ".gz";
+    await writeFile(path.join(output, name), compressed);
+    manifest.push({
+      path: "/assets/vendor/" + assetVersion + "/" + name,
+      package: packageName,
+      license,
+      bytes: compressed.length,
+      sha256: createHash("sha256").update(compressed).digest("hex"),
+    });
+  }
   manifest.push({
     path: `/assets/vendor/${assetVersion}/${targetName}`,
     package: packageName,
     license,
     bytes: bytes.length,
-    sha256: createHash("sha256").update(bytes).digest("hex"),
+    sha256,
   });
 }
 await writeFile(
