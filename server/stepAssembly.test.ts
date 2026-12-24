@@ -26,7 +26,10 @@ DATA;
 #19=NEXT_ASSEMBLY_USAGE_OCCURRENCE('c','','',#10,#12,$);
 #20=CLOSED_SHELL();
 #21=CLOSED_SHELL();
-#22=CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#17,#18);
+#22=CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#17,#23);
+#23=PRODUCT_DEFINITION_SHAPE('','',#17);
+#24=CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#19,#25);
+#25=PRODUCT_DEFINITION_SHAPE('','',#19);
 ENDSEC;
 END-ISO-10303-21;`;
 
@@ -38,7 +41,8 @@ describe("STEP assembly preview", () => {
     const first = new TextDecoder().decode(batches[0].read());
     expect(first).toContain("#20=CLOSED_SHELL");
     expect(first).toContain("#22=CONTEXT_DEPENDENT");
-    expect(first).toContain("#9=SHAPE_REPRESENTATION");
+    expect(first).not.toContain("#9=");
+    expect(first).not.toContain("#24=");
     expect(first).not.toContain("#21=CLOSED_SHELL");
     expect(new TextDecoder().decode(batches[1].read())).toContain("#21=CLOSED_SHELL");
   });

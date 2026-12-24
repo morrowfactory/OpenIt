@@ -477,7 +477,7 @@ export default function Home() {
   const [meshQuality, setMeshQuality] = useState<MeshQuality>("standard");
   const [isReparsing, setIsReparsing] = useState(false);
   const stepJob = useRef<AbortController | null>(null);
-  const [stepProgress, setStepProgress] = useState("");
+  const [stepProgress, setStepProgress] = useState<{ label: string; preview: ParsedMeshData }>();
   useEffect(() => () => stepJob.current?.abort(), []);
 
   const parseSelected = useCallback(async (file: File, quality: MeshQuality) => {
@@ -485,15 +485,14 @@ export default function Home() {
     if (ext !== "stp" && ext !== "step") return parseMeshFile(file, quality);
     const job = new AbortController();
     stepJob.current = job;
-    setStepProgress("");
     try {
       return await parseMeshFile(file, quality, {
         signal: job.signal,
-        onProgress: (current, total) => setStepProgress(current + " / " + total),
+        onProgress: (current, total, preview) => setStepProgress({ label: current + " / " + total, preview }),
       });
     } finally {
       stepJob.current = null;
-      setStepProgress("");
+      setStepProgress(undefined);
     }
   }, []);
 
@@ -1248,7 +1247,7 @@ export default function Home() {
                 className={`relative bg-background ${
                   isFullscreen
                     ? "h-screen w-screen"
-                    : status === "ready"
+                    : status === "ready" || stepProgress
                       ? "h-[calc(100dvh-158px)] min-h-[500px] overflow-hidden"
                       : ""
                 }`}
@@ -1365,6 +1364,18 @@ export default function Home() {
                       </div>
                     </details>
                   </>
+                ) : stepProgress ? (
+                  <>
+                    <ThreeViewer meshData={stepProgress.preview} />
+                    <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-center gap-2 rounded-xl border bg-background/95 p-2 shadow">
+                      <span role="status" className="text-sm">
+                        {ui("正在加载，当前仅显示部分零件")} · {stepProgress.label}
+                      </span>
+                      <Button variant="outline" onClick={() => stepJob.current?.abort()}>
+                        {t("common.cancel")}
+                      </Button>
+                    </div>
+                  </>
                 ) : status === "parsing" && viewerMode === "3d" ? (
                   <div
                     className="flex flex-col items-center justify-center bg-muted/30"
@@ -1382,7 +1393,7 @@ export default function Home() {
                     {["stp", "step"].includes(fileExt) && (
                       <>
                         <p role="status" className="text-muted-foreground text-xs mt-2 px-3 text-center">
-                          {t("home.stepWasmHint")} {stepProgress}
+                          {t("home.stepWasmHint")}
                         </p>
                         {stepJob.current && (
                           <Button variant="outline" className="mt-4" onClick={() => stepJob.current?.abort()}>

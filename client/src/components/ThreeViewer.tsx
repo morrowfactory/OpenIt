@@ -68,6 +68,9 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
     const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
     const controlsRef = useRef<OrbitControls | null>(null);
     const animFrameRef = useRef<number>(0);
+    // A stationary assembly should not redraw hundreds of parts every frame.
+    const dirty = useRef(true);
+    useEffect(() => { dirty.current = true; });
 
     // Size the view against the rendered assembly, including exploded offsets.
     const fit = useCallback(() => {
@@ -183,6 +186,7 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
       controls.panSpeed = 0.8;
       controls.minDistance = 1;
       controls.maxDistance = 5000;
+      controls.addEventListener("change", () => { dirty.current = true; });
       controlsRef.current = controls;
 
       // Lights - improved lighting for smoother appearance
@@ -209,8 +213,10 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
       // Animate
       const animate = () => {
         animFrameRef.current = requestAnimationFrame(animate);
-        controls.update();
-        renderer.render(scene, camera);
+        if (controls.update() || dirty.current) {
+          renderer.render(scene, camera);
+          dirty.current = false;
+        }
       };
       animate();
       return () => lighting.dispose();
@@ -228,6 +234,7 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
         if (Math.min(1, oldAspect) !== Math.min(1, cameraRef.current.aspect))
           fit();
         cameraRef.current.updateProjectionMatrix();
+        dirty.current = true;
         rendererRef.current.setSize(rect.width, rect.height);
       };
 
@@ -439,6 +446,7 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
           points.length === 1 ? [hit.point, hit.point] : points
         );
         geometry.computeBoundingSphere();
+        dirty.current = true;
         scene.add(markers, line);
         onDistance?.(
           points.length === 2 ? points[0].distanceTo(points[1]) : null
