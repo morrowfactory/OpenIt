@@ -75,7 +75,7 @@ def scan(path, metadata=False):
         require(st.st_dev == device and not p.is_symlink() and not os.path.ismount(str(p)), '链接或挂载点')
         size += getattr(st, 'st_blocks', 0) * 512
         # 旧安装器在两次交换后留下两个固定探针，只接受原始单字节内容。
-        relative = str(p.relative_to(path))
+        relative = p.relative_to(path).as_posix()
         probe = re.fullmatch(r'\.exchange-probe-([ab])(/value)?', relative) if path == RELEASE / RESTORE else None
         if probe:
             if probe.group(2):
