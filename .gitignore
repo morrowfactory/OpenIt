@@ -113,6 +113,7 @@ temp/
 # Manus version file (auto-generated, not part of source)
 client/public/__manus__/version.json
 client/public/assets/vendor/
+client/public/studio/drive-preview.json
 assets/*.tgz
 assets/viewer-fonts/*.woff2
 .project-config.json
