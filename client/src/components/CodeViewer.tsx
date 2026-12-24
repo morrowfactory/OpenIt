@@ -1,3 +1,4 @@
+import { ui } from "@/i18n/ui";
 import { useEffect, useState } from "react";
 
 interface CodeViewerProps {
@@ -39,7 +40,7 @@ export default function CodeViewer({ file }: CodeViewerProps) {
         const text = await file.text();
         setContent(text);
       } catch (err) {
-        setError("无法读取文件");
+        setError(ui("无法读取文件"));
         console.error("Code file read error:", err);
       } finally {
         setLoading(false);
@@ -53,7 +54,7 @@ export default function CodeViewer({ file }: CodeViewerProps) {
       <div className="w-full h-full flex items-center justify-center" style={{ minHeight: "400px" }}>
         <div className="text-center">
           <div className="w-10 h-10 border-3 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-500">正在加载文件...</p>
+          <p className="text-sm text-gray-500">{ui("正在加载文件...")}</p>
         </div>
       </div>
     );
@@ -80,7 +81,7 @@ export default function CodeViewer({ file }: CodeViewerProps) {
           <span className="text-xs font-mono text-[#569cd6]">{ext.toUpperCase()}</span>
           <span className="text-xs text-[#808080]">{file.name}</span>
         </div>
-        <span className="text-xs text-[#808080]">{lines.length} 行</span>
+        <span className="text-xs text-[#808080]">{lines.length} {ui("行")}</span>
       </div>
 
       {/* Code content */}

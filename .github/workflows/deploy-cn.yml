@@ -36,23 +36,39 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.23.1'
-      - name: 比对国际站实际发布的装柜文件，跳过重复发布
+      - name: 核对国际站两个产品的上线版本，跳过重复发布
         id: cargo
         run: |
           set -euo pipefail
-          mkdir -p comparison/cargo
-          cp -r cargo/{index.html,releases,assets,solver} comparison/cargo/
+          curl -fsSL --retry 3 "https://openit.cc/releases/?$SHA" > viewer-live.html
+          viewer_sha=$(sed -nE 's/.*<ol data-revisions="([0-9a-f]{40})[,"].*/\1/p' viewer-live.html)
           curl -fsSL --retry 3 "https://openit.cc/cargo/release.json?$SHA" > international.json
           source_sha=$(jq -er .releaseSha international.json)
-          if [[ "$GITHUB_EVENT_NAME" == workflow_run && "$source_sha" != "$SHA" ]]; then
-            echo "国际站未发布该提交，跳过只读检查"
+          previous=$(curl -fsSL --retry 3 "https://openit.coriton.cn/cn-release.txt?$SHA")
+          for revision in "$source_sha" "$viewer_sha" "$previous"; do
+            [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+            git merge-base --is-ancestor "$revision" "$SHA"
+          done
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            if [[ "$previous" == "$SHA" || ( "$source_sha" != "$SHA" && "$viewer_sha" != "$SHA" ) ]]; then
+              echo "只读检查或同版发布，无需同步"
+              exit 0
+            fi
+          fi
+          # 同时改动两项产品时等待第二个国际站事务成功，避免同一提交只同步一半。
+          if ! git diff --quiet "$viewer_sha" "$SHA" -- client shared vite.config.ts ||
+             ! git diff --quiet "$source_sha" "$SHA" -- cargo/index.html cargo/assets cargo/releases cargo/solver; then
+            echo "国际站仍有本次变更未发布，等待两个产品就绪"
+            test "$GITHUB_EVENT_NAME" = workflow_run
             exit 0
           fi
+          echo "viewer=$viewer_sha" >> "$GITHUB_OUTPUT"
+          mkdir -p comparison
+          git archive "$source_sha" cargo/index.html cargo/releases cargo/assets cargo/solver | tar -x -C comparison
           curl -fsSL --retry 3 "https://openit.cc/cargo/releases/?$SHA" > cargo-live.html
           node scripts/release-notes.mjs cargo "$source_sha" comparison/cargo/releases/index.html cargo-live.html mirror "$source_sha"
           node scripts/cargo-release-check.mjs manifest comparison "$source_sha"
           cmp international.json comparison/cargo/release.json
-          if [[ "$GITHUB_EVENT_NAME" == workflow_run && "$(curl -fsS https://openit.coriton.cn/cn-release.txt)" == "$SHA" ]]; then exit 0; fi
           echo "publish=yes" >> "$GITHUB_OUTPUT"
       - name: 核对主线并构建国内站
         if: steps.cargo.outputs.publish == 'yes'
@@ -69,18 +85,12 @@ jobs:
           grep -q 'startCleanupScheduler();' server/_core/index.ts
           sed -i '/await ensureDefaultAdminAccount();/d; /startCleanupScheduler();/d' server/_core/index.ts
           sed -i 's|https://openit.cc|https://openit.coriton.cn|g' client/index.html client/src/pages/Home.tsx client/src/components/SiteChrome.tsx client/public/{robots.txt,sitemap.xml,llms.txt}
-          node --test scripts/release-notes.test.mjs
+          node --test scripts/release-notes.test.mjs scripts/locales.test.mjs
           pnpm build
-          curl -fsSL --retry 3 "https://openit.coriton.cn/releases/?$SHA" > viewer-live.html
-          previous=$(curl -fsSL --retry 3 "https://openit.coriton.cn/cn-release.txt?$SHA")
-          [[ "$previous" =~ ^[a-f0-9]{40}$ ]]
-          mode=publish
-          if git diff --quiet "$previous" "$SHA" -- client shared server vite.config.ts scripts/release-notes.mjs; then
-            mode=keep
-          fi
-          current=""
-          if ! grep -q 'data-revisions=' viewer-live.html; then current="$previous"; fi
-          node scripts/release-notes.mjs viewer "$SHA" dist/public/releases/index.html viewer-live.html "$mode" "$current"
+          viewer_sha="${{ steps.cargo.outputs.viewer }}"
+          node scripts/release-notes.mjs viewer "$viewer_sha" dist/public/releases/index.html viewer-live.html mirror "$viewer_sha"
+          cmp viewer-live.html dist/public/releases/index.html
+          echo "$viewer_sha" > dist/public/frontend-release.txt
           node --check dist/index.js
           cp -r comparison/cargo dist/public/
           node scripts/cargo-release-check.mjs verify-local dist/public "$(jq -r .releaseSha international.json)"
@@ -121,7 +131,7 @@ jobs:
           jq -r '.files | keys[]' international.json | xargs -P 5 -I FILE curl -fsS --retry 2 -o dist/public/cargo/FILE "$url/cargo/FILE?$SHA"
           node scripts/cargo-release-check.mjs verify-local dist/public "$(jq -r .releaseSha international.json)"
           curl -fsS --retry 2 "$url/cargo/releases/?$SHA" | cmp - dist/public/cargo/releases/index.html
-          for file in index.html releases/index.html releases/style.css cargo/index.html assets/vendor/v1/occt-import-js/occt-import-js.wasm assets/vendor/v1/cad-data/fonts/fonts.json assets/libredwg-parser-worker.js; do
+          for file in index.html frontend-release.txt releases/index.html releases/style.css releases/language.js releases/messages.js releases/locale.js cargo/index.html assets/vendor/v1/occt-import-js/occt-import-js.wasm assets/vendor/v1/cad-data/fonts/fonts.json assets/libredwg-parser-worker.js; do
             curl -fsS --retry 2 "$url/$file" | cmp - "dist/public/$file"
           done
       - name: 公网验收后保留当前版和两个回滚版本

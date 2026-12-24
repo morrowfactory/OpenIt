@@ -1,3 +1,5 @@
+import { useI18n } from "@/i18n";
+import { ui, uiError } from "@/i18n/ui";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,10 +59,11 @@ const formatFileSize = (bytes: number) => {
 const formatDate = (d: Date | string | null) => {
   if (!d) return "-";
   const date = new Date(d);
-  return date.toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleString(document.documentElement.lang, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 };
 
 export default function ShareView() {
+  useI18n();
   const params = useParams<{ token: string }>();
   const token = params.token || "";
 
@@ -210,11 +213,11 @@ export default function ShareView() {
           setStatus("ready");
         } else {
           setStatus("error");
-          setErrorMsg("不支持预览此文件格式");
+          setErrorMsg(ui("不支持预览此文件格式"));
         }
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || "加载文件失败");
+        setErrorMsg(uiError(err.message) || ui("加载文件失败"));
       }
     };
 
@@ -226,7 +229,7 @@ export default function ShareView() {
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground">加载分享文件...</p>
+          <p className="text-sm text-muted-foreground">{ui("加载分享文件...")}</p>
         </div>
       </div>
     );
@@ -238,12 +241,12 @@ export default function ShareView() {
         <Card className="max-w-md w-full mx-4">
           <CardContent className="pt-6 text-center">
             <FileBox className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-40" />
-            <h2 className="text-lg font-semibold mb-2">链接无效</h2>
+            <h2 className="text-lg font-semibold mb-2">{ui("链接无效")}</h2>
             <p className="text-sm text-muted-foreground mb-4">
-              该分享链接无效或已被关闭，请联系文件所有者获取新的链接。
+              {ui("该分享链接无效或已被关闭，请联系文件所有者获取新的链接。")}
             </p>
             <Link href="/">
-              <Button variant="outline">返回首页</Button>
+              <Button variant="outline">{ui("返回首页")}</Button>
             </Link>
           </CardContent>
         </Card>
@@ -258,15 +261,15 @@ export default function ShareView() {
         <Card className="max-w-md w-full mx-4">
           <CardContent className="pt-6 text-center">
             <Clock className="w-12 h-12 mx-auto mb-3 text-orange-400" />
-            <h2 className="text-lg font-semibold mb-2">分享已过期</h2>
+            <h2 className="text-lg font-semibold mb-2">{ui("分享已过期")}</h2>
             <p className="text-sm text-muted-foreground mb-2">
-              该分享链接已超过有效期，无法查看文件内容。
+              {ui("该分享链接已超过有效期，无法查看文件内容。")}
             </p>
             <p className="text-xs text-muted-foreground mb-4">
-              请联系文件所有者重新开启分享。
+              {ui("请联系文件所有者重新开启分享。")}
             </p>
             <Link href="/">
-              <Button variant="outline">返回首页</Button>
+              <Button variant="outline">{ui("返回首页")}</Button>
             </Link>
           </CardContent>
         </Card>
@@ -288,7 +291,7 @@ export default function ShareView() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950">
-      <SiteHeader title="文件分享" icon={<Share2 className="h-5 w-5 text-blue-600" />} />
+      <SiteHeader title={ui("文件分享")} icon={<Share2 className="h-5 w-5 text-blue-600" />} />
 
       <main className="mx-auto max-w-7xl px-4 py-5 sm:py-6">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6">
@@ -300,7 +303,7 @@ export default function ShareView() {
                   <div className="absolute inset-0 flex items-center justify-center">
                     <div className="text-center">
                       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-3" />
-                      <p className="text-sm text-muted-foreground">正在加载文件...</p>
+                      <p className="text-sm text-muted-foreground">{ui("正在加载文件...")}</p>
                     </div>
                   </div>
                 )}
@@ -308,7 +311,7 @@ export default function ShareView() {
                   <div className="absolute inset-0 flex items-center justify-center">
                     <div className="text-center">
                       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-3" />
-                      <p className="text-sm text-muted-foreground">正在解析 3D 模型...</p>
+                      <p className="text-sm text-muted-foreground">{ui("正在解析 3D 模型...")}</p>
                     </div>
                   </div>
                 )}
@@ -316,7 +319,7 @@ export default function ShareView() {
                   <div className="absolute inset-0 flex items-center justify-center">
                     <div className="text-center">
                       <FileBox className="w-10 h-10 mx-auto mb-3 text-red-400" />
-                      <p className="text-sm text-red-500">{errorMsg}</p>
+                      <p className="text-sm text-red-500">{uiError(errorMsg)}</p>
                     </div>
                   </div>
                 )}
@@ -352,7 +355,7 @@ export default function ShareView() {
                   <button
                     onClick={toggleFullscreen}
                     className="absolute top-3 right-3 z-50 p-2 rounded-lg bg-background/80 backdrop-blur-sm border border-border shadow-md hover:bg-accent transition-colors"
-                    title={isFullscreen ? "退出全屏 (Esc)" : "全屏预览 (F)"}
+                    title={isFullscreen ? ui("退出全屏 (Esc)") : ui("全屏预览 (F)")}
                   >
                     {isFullscreen ? (
                       <Minimize2 className="w-5 h-5 text-foreground" />
@@ -369,32 +372,32 @@ export default function ShareView() {
                       <div className="flex items-center gap-4 text-white/70 text-xs">
                         {viewerMode === "3d" ? (
                           <>
-                            <span>左键拖拽旋转</span>
-                            <span>滚轮缩放</span>
-                            <span>右键拖拽平移</span>
+                            <span>{ui("左键拖拽旋转")}</span>
+                            <span>{ui("滚轮缩放")}</span>
+                            <span>{ui("右键拖拽平移")}</span>
                           </>
                         ) : viewerMode === "image" ? (
                           <>
-                            <span>滚轮缩放</span>
-                            <span>拖拽平移</span>
+                            <span>{ui("滚轮缩放")}</span>
+                            <span>{ui("拖拽平移")}</span>
                           </>
                         ) : viewerMode === "2d-dxf" || viewerMode === "2d-dwg" ? (
                           <>
-                            <span>滚轮缩放</span>
-                            <span>拖拽平移</span>
+                            <span>{ui("滚轮缩放")}</span>
+                            <span>{ui("拖拽平移")}</span>
                           </>
                         ) : viewerMode === "video" ? (
                           <>
-                            <span>点击播放/暂停</span>
-                            <span>拖动进度条</span>
+                            <span>{ui("点击播放/暂停")}</span>
+                            <span>{ui("拖动进度条")}</span>
                           </>
                         ) : viewerMode === "pdf" ? (
                           <>
-                            <span>翻页浏览</span>
-                            <span>缩放查看</span>
+                            <span>{ui("翻页浏览")}</span>
+                            <span>{ui("缩放查看")}</span>
                           </>
                         ) : null}
-                        <span className="ml-auto text-white/50">按 Esc 退出全屏</span>
+                        <span className="ml-auto text-white/50">{ui("按 Esc 退出全屏")}</span>
                       </div>
                     </div>
                   </div>
@@ -407,19 +410,19 @@ export default function ShareView() {
               <div className="flex items-center justify-center gap-6 text-xs text-muted-foreground">
                 {viewerMode === "3d" ? (
                   <>
-                    <span className="flex items-center gap-1.5"><RotateCcw className="w-3.5 h-3.5" />左键旋转</span>
-                    <span className="flex items-center gap-1.5"><Maximize2 className="w-3.5 h-3.5" />滚轮缩放</span>
-                    <span className="flex items-center gap-1.5"><Move className="w-3.5 h-3.5" />右键平移</span>
+                    <span className="flex items-center gap-1.5"><RotateCcw className="w-3.5 h-3.5" />{ui("左键旋转")}</span>
+                    <span className="flex items-center gap-1.5"><Maximize2 className="w-3.5 h-3.5" />{ui("滚轮缩放")}</span>
+                    <span className="flex items-center gap-1.5"><Move className="w-3.5 h-3.5" />{ui("右键平移")}</span>
                   </>
                 ) : viewerMode === "image" ? (
                   <>
-                    <span className="flex items-center gap-1.5"><Move className="w-3.5 h-3.5" />拖拽平移</span>
-                    <span className="flex items-center gap-1.5"><Maximize2 className="w-3.5 h-3.5" />滚轮缩放</span>
+                    <span className="flex items-center gap-1.5"><Move className="w-3.5 h-3.5" />{ui("拖拽平移")}</span>
+                    <span className="flex items-center gap-1.5"><Maximize2 className="w-3.5 h-3.5" />{ui("滚轮缩放")}</span>
                   </>
                 ) : is2D ? (
                   <>
-                    <span className="flex items-center gap-1.5"><Move className="w-3.5 h-3.5" />左键平移</span>
-                    <span className="flex items-center gap-1.5"><Maximize2 className="w-3.5 h-3.5" />滚轮缩放</span>
+                    <span className="flex items-center gap-1.5"><Move className="w-3.5 h-3.5" />{ui("左键平移")}</span>
+                    <span className="flex items-center gap-1.5"><Maximize2 className="w-3.5 h-3.5" />{ui("滚轮缩放")}</span>
                   </>
                 ) : null}
               </div>
@@ -433,7 +436,7 @@ export default function ShareView() {
               <CardContent className="pt-4">
                 <div className="flex items-center gap-2 text-sm">
                   <User className="w-4 h-4 text-primary" />
-                  <span className="text-muted-foreground">分享者：</span>
+                  <span className="text-muted-foreground">{ui("分享者：")}</span>
                   <span className="font-medium">{sharedFile.ownerNickname}</span>
                 </div>
               </CardContent>
@@ -444,43 +447,43 @@ export default function ShareView() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-medium flex items-center gap-2">
                   <Info className="w-4 h-4" />
-                  文件信息
+                  {ui("文件信息")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">文件名</span>
+                  <span className="text-muted-foreground">{ui("文件名")}</span>
                   <span className="font-medium truncate ml-2 max-w-[150px]" title={sharedFile.fileName}>
                     {sharedFile.fileName}
                   </span>
                 </div>
                 <Separator />
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">大小</span>
+                  <span className="text-muted-foreground">{ui("大小")}</span>
                   <span className="font-medium">{formatFileSize(sharedFile.fileSize)}</span>
                 </div>
                 <Separator />
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">格式</span>
+                  <span className="text-muted-foreground">{ui("格式")}</span>
                   <Badge variant="secondary" className="text-xs">{fileExt.toUpperCase()}</Badge>
                 </div>
                 <Separator />
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">类别</span>
+                  <span className="text-muted-foreground">{ui("类别")}</span>
                   <Badge variant="outline" className="text-xs">
-                    {is3D ? "3D 模型" : is2D ? "CAD 图纸" : isImage ? "图片" : isVideo ? "视频" : isPdf ? "PDF" : isWord ? "Word" : isExcel ? "Excel" : isCsv ? "CSV" : "文件"}
+                    {is3D ? ui("3D 模型") : is2D ? ui("CAD 图纸") : isImage ? ui("图片") : isVideo ? ui("视频") : isPdf ? "PDF" : isWord ? "Word" : isExcel ? "Excel" : isCsv ? "CSV" : ui("文件")}
                   </Badge>
                 </div>
                 <Separator />
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3" />上传时间</span>
+                  <span className="text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3" />{ui("上传时间")}</span>
                   <span className="text-xs">{formatDate(sharedFile.createdAt)}</span>
                 </div>
                 {sharedFile.shareExpiresAt && (
                   <>
                     <Separator />
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3" />分享到期</span>
+                      <span className="text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3" />{ui("分享到期")}</span>
                       <span className={`text-xs ${new Date(sharedFile.shareExpiresAt) < new Date() ? 'text-red-500' : new Date(sharedFile.shareExpiresAt).getTime() - Date.now() < 2 * 24 * 60 * 60 * 1000 ? 'text-orange-500' : 'text-green-600'}`}>
                         {formatDate(sharedFile.shareExpiresAt)}
                       </span>
@@ -496,22 +499,22 @@ export default function ShareView() {
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-medium flex items-center gap-2">
                     <Layers className="w-4 h-4" />
-                    模型统计
+                    {ui("模型统计")}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">零件数量</span>
+                    <span className="text-muted-foreground">{ui("零件数量")}</span>
                     <span className="font-medium">{meshCount}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">顶点数</span>
+                    <span className="text-muted-foreground">{ui("顶点数")}</span>
                     <span className="font-medium">{vertexCount.toLocaleString()}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">解析耗时</span>
+                    <span className="text-muted-foreground">{ui("解析耗时")}</span>
                     <span className="font-medium">{(parseTime / 1000).toFixed(2)}s</span>
                   </div>
                 </CardContent>
@@ -524,17 +527,17 @@ export default function ShareView() {
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-medium flex items-center gap-2">
                     <FileType className="w-4 h-4" />
-                    图纸信息
+                    {ui("图纸信息")}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">实体数量</span>
+                    <span className="text-muted-foreground">{ui("实体数量")}</span>
                     <span className="font-medium">{dwgInfo.entityCount.toLocaleString()}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">图层数量</span>
+                    <span className="text-muted-foreground">{ui("图层数量")}</span>
                     <span className="font-medium">{dwgInfo.layerCount}</span>
                   </div>
                 </CardContent>
@@ -549,11 +552,11 @@ export default function ShareView() {
                   <a href={sharedFile.s3Url} target="_blank" rel="noopener noreferrer" download={sharedFile.fileName}>
                     <Button className="w-full gap-2 bg-green-600 hover:bg-green-700">
                       <Download className="w-4 h-4" />
-                      下载文件
+                      {ui("下载文件")}
                     </Button>
                   </a>
                   <p className="text-xs text-muted-foreground text-center mt-2">
-                    文件所有者已允许下载此文件
+                    {ui("文件所有者已允许下载此文件")}
                   </p>
                 </CardContent>
               </Card>
@@ -563,11 +566,11 @@ export default function ShareView() {
             <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
               <CardContent className="pt-4 text-center">
                 <p className="text-xs text-muted-foreground">
-                  由 <span className="font-medium text-foreground">零件云图</span> 提供文件预览服务
+                  {ui("由")} <span className="font-medium text-foreground">{ui("零件云图")}</span> {ui("提供文件预览服务")}
                 </p>
                 <Link href="/">
                   <Button variant="link" size="sm" className="text-xs mt-1">
-                    了解更多
+                    {ui("了解更多")}
                   </Button>
                 </Link>
               </CardContent>

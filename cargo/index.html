@@ -3,10 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Open Cargo Planner · 装柜方案</title>
+<title>Open Cargo Planner</title>
 <link rel="stylesheet" href="/cargo/assets/workbench.css?v=2">
 <link rel="stylesheet" href="/cargo/assets/product-list.css?v=2">
 <link rel="stylesheet" href="/cargo/assets/suite.css?v=3">
+<script src="/releases/language.js"></script>
+<script src="/cargo/assets/messages.js"></script>
+<script src="/cargo/assets/locale.js"></script>
 <script>
   function openLegacyCargoReleases() {
     if (location.hash === '#cargo-releases') location.replace('/cargo/releases/');
@@ -20,7 +23,7 @@
   <a class="suite-logo" href="/">OpenIt</a>
   <a href="/">零件云图</a>
   <a href="/cargo/" aria-current="page">Open Cargo</a>
-  <div class="suite-account"><a href="/parts">3D 零件库</a><a href="/help">帮助</a></div>
+  <div class="suite-account"><select id="cargoLanguage" aria-label="语言" translate="no"></select><a href="/parts">3D 零件库</a><a href="/help">帮助</a></div>
 </nav>
 <header class="topbar">
   <a class="brand" href="/" aria-label="返回主页"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="M6 8v8m4-8v8m4-8v8m4-8v8"/></svg>Open Cargo Planner</a>
@@ -221,6 +224,10 @@ workspaceSplitter.addEventListener('keydown',event=>{if(!workspace.classList.con
 new ResizeObserver(()=>requestAnimationFrame(refreshCargoPanelLayout)).observe(workspace);window.addEventListener('resize',refreshCargoPanelLayout);refreshCargoPanelLayout();
 const colors=['#3478d4','#19a17a','#e18b32','#8c65d3','#d95769','#3aa6b9'];let mode='loose';const defaultSafety={group:1,stackable:true,maxLayers:99,maxTopKg:null,canTopOff:true,canSupportTopOff:true};let products=[{name:'A款收纳箱',sku:'BX-1001',l:520,w:380,h:310,q:420,kg:8.5,rotate:true,side:true,color:colors[0],...defaultSafety},{name:'B款折叠椅',sku:'CH-2040',l:920,w:480,h:180,q:160,kg:6.2,rotate:true,side:true,color:colors[1],...defaultSafety},{name:'C款边柜',sku:'CB-3012',l:680,w:420,h:760,q:96,kg:22,rotate:true,side:false,color:colors[2],...defaultSafety}];
 const body=document.getElementById('productBody');
+const sampleNames = new Set(products.map(p => p.name));
+window.cargoProductText = () => products.flatMap(p =>
+  sampleNames.has(p.name) || /^新产品 \d+$/.test(p.name) ? [p.sku] : [p.sku, p.name]
+);
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))}
 function orderSummary(){
   const qty=[...body.querySelectorAll('[data-k=q]')].reduce((sum,field)=>sum+Math.max(0,Number(field.value)),0);
@@ -558,7 +565,7 @@ async function solve(){
   syncProductsFromForm();
   if(!products.length)return;
   const error=validateInputs(document.getElementById('container').value);
-  if(error){alert(error);return}
+  if(error){alert(window.cargoText?.(error) ?? error);return}
   const generation=++cargoRunGeneration,btn=document.getElementById('solve');
   const restoring=window.restoringCargoSnapshot;
   window.restoringCargoSnapshot=false;
@@ -734,7 +741,7 @@ async function showComparisons(input,result){
     clearComparisons=renderComparisons(comparisonHost,input,result,cargoGoals.pallet,({goal,conservative,height,withoutTopOff,oneLayer})=>{
       if(window.latestCargoResult!==result||activeCargoRun)return;
       if(height){
-        if(!confirm('将含托限高从 '+input.pallet.maxH+' mm 调至 '+height.maxH+' mm 并重新计算？请先确认柜门净高、进叉余量和承重。'))return;
+        if(!confirm(window.cargoText('将含托限高从 '+input.pallet.maxH+' mm 调至 '+height.maxH+' mm 并重新计算？请先确认柜门净高、进叉余量和承重。')))return;
         document.getElementById('palletH').value=height.maxH;
       }
       if(conservative)document.getElementById('palletConservative').value='true';
@@ -899,7 +906,7 @@ async function showLoadingSteps(input,result){
 cargoEl('printBtn').onclick=()=>{
   if(!window.latestCargoResult)return;
   if(mode==='pallet')guideHost.querySelector('button')?.click();
-  else {setPage('overview');window.print()}
+  else {setPage('overview');window.localizeCargo?.(document.body);window.print()}
 };
 cargoEl('shareBtn').onclick=()=>cargoEl('shareStatus').querySelector('.copy-share-link')?.click();
 cargoEl('exportBtn').title='导出装载步骤 CSV';
@@ -956,7 +963,7 @@ function showCargoSnapshotLink(url,id,resultHash){
       copy.textContent=cargoEl('shareBtn').textContent='已复制';
       setTimeout(()=>{copy.textContent='复制网址';cargoEl('shareBtn').textContent='分享'},1600);
     }catch{
-      window.prompt('复制这个测试网址',url);
+      window.prompt(window.cargoText('复制这个测试网址'),url);
     }
   };
   status.append(link,copy);

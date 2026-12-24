@@ -1,3 +1,4 @@
+import { ui, uiError } from "@/i18n/ui";
 import { useEffect, useRef, useCallback, useState } from "react";
 import { Color } from "three";
 
@@ -42,7 +43,7 @@ export default function DxfViewerComponent({
     const loadDxf = async () => {
       setIsLoading(true);
       setError(null);
-      setProgress("正在初始化 DXF 渲染引擎...");
+      setProgress(ui("正在初始化 DXF 渲染引擎..."));
 
       try {
         // Dynamic import to avoid SSR issues
@@ -82,7 +83,7 @@ export default function DxfViewerComponent({
         });
 
         // Load DXF file
-        setProgress("正在加载 DXF 文件...");
+        setProgress(ui("正在加载 DXF 文件..."));
         await viewer.Load({
           url: fileUrl,
           fonts: [],
@@ -96,21 +97,21 @@ export default function DxfViewerComponent({
               case "fetch":
                 if (totalSize > 0) {
                   const pct = Math.round((processedSize / totalSize) * 100);
-                  setProgress(`正在下载文件... ${pct}%`);
+                  setProgress(`${ui("正在下载文件... ")}${pct}%`);
                 } else {
                   setProgress(
-                    `正在下载文件... ${(processedSize / 1024).toFixed(0)} KB`
+                    `${ui("正在下载文件... ")}${(processedSize / 1024).toFixed(0)} KB`
                   );
                 }
                 break;
               case "parse":
-                setProgress("正在解析 DXF 数据...");
+                setProgress(ui("正在解析 DXF 数据..."));
                 break;
               case "prepare":
-                setProgress("正在准备渲染场景...");
+                setProgress(ui("正在准备渲染场景..."));
                 break;
               case "font":
-                setProgress("正在加载字体...");
+                setProgress(ui("正在加载字体..."));
                 break;
             }
           },
@@ -118,7 +119,7 @@ export default function DxfViewerComponent({
       } catch (err: any) {
         if (!cancelled) {
           console.error("DXF load error:", err);
-          setError(err.message || "加载 DXF 文件失败");
+          setError(uiError(err.message) || ui("加载 DXF 文件失败"));
           setIsLoading(false);
           setProgress("");
         }
@@ -162,7 +163,7 @@ export default function DxfViewerComponent({
       {error && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-10">
           <div className="p-6 bg-destructive/10 text-destructive rounded-lg text-sm max-w-md text-center">
-            <p className="font-medium mb-1">DXF 文件加载失败</p>
+            <p className="font-medium mb-1">{ui("DXF 文件加载失败")}</p>
             <p>{error}</p>
           </div>
         </div>
@@ -171,7 +172,7 @@ export default function DxfViewerComponent({
       {/* Layer count badge */}
       {!isLoading && !error && layerCount > 0 && (
         <div className="absolute top-3 left-3 bg-background/90 backdrop-blur-sm px-3 py-1.5 rounded-md text-xs text-muted-foreground border shadow-sm z-10">
-          图层: {layerCount}
+          {ui("图层:")} {layerCount}
         </div>
       )}
     </div>

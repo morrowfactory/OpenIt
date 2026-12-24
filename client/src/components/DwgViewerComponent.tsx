@@ -1,3 +1,4 @@
+import { ui, uiError } from "@/i18n/ui";
 import {
   useEffect,
   useRef,
@@ -231,17 +232,17 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
         setIsLoading(true);
         setError(null);
         setIsReady(false);
-        setProgress("正在初始化 CAD 查看器...");
+        setProgress(ui("正在初始化 CAD 查看器..."));
 
         try {
-          setProgress("正在加载 CAD 引擎...");
+          setProgress(ui("正在加载 CAD 引擎..."));
           const mod = await import("@mlightcad/cad-simple-viewer");
           cachedModule = mod;
           const { AcApDocManager, AcApSettingManager } = mod;
 
           if (cancelled) return;
 
-          setProgress("正在初始化渲染引擎...");
+          setProgress(ui("正在初始化渲染引擎..."));
 
           const currentContainer = containerRef.current!;
 
@@ -289,7 +290,7 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
 
           if (cancelled) return;
 
-          setProgress("正在解析 DWG 文件...");
+          setProgress(ui("正在解析 DWG 文件..."));
 
           const options = {
             minimumChunkSize: 1000,
@@ -354,16 +355,16 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
             }
           } else {
             throw new Error(
-              "DWG 文件加载失败。可能原因：\n" +
-                "1. 文件版本不兼容\n" +
-                "2. 文件已损坏或加密\n" +
-                "3. 文件包含不支持的内容"
+              ui("DWG 文件加载失败。可能原因：\n") +
+                ui("1. 文件版本不兼容\n") +
+                ui("2. 文件已损坏或加密\n") +
+                ui("3. 文件包含不支持的内容")
             );
           }
         } catch (err: any) {
           if (!cancelled) {
             console.error("DWG load error:", err);
-            setError(err.message || "解析 DWG 文件失败，请确认文件格式正确");
+            setError(uiError(err.message) || ui("解析 DWG 文件失败，请确认文件格式正确"));
             setIsLoading(false);
             setProgress("");
           }
@@ -426,7 +427,7 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
         {error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-10">
             <div className="p-6 bg-destructive/10 text-destructive rounded-lg text-sm max-w-md text-center">
-              <p className="font-medium mb-1">DWG 文件解析失败</p>
+              <p className="font-medium mb-1">{ui("DWG 文件解析失败")}</p>
               <p className="whitespace-pre-line">{error}</p>
             </div>
           </div>
@@ -435,7 +436,7 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
         {/* Hint */}
         {isReady && !isLoading && !error && (
           <div className="absolute bottom-3 left-3 bg-background/80 backdrop-blur-sm px-3 py-1.5 rounded-md text-xs text-muted-foreground border shadow-sm z-10">
-            滚轮缩放 · 按住滚轮拖动平移
+            {ui("滚轮缩放 · 按住滚轮拖动平移")}
           </div>
         )}
       </div>

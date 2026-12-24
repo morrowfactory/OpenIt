@@ -7,6 +7,8 @@ on:
       - 'scripts/cargo-release*'
       - 'scripts/release-notes*'
       - 'client/public/releases/**'
+      - 'client/src/**'
+      - 'scripts/locales.test.mjs'
       - '.github/workflows/deploy-cn.yml'
       - '.github/workflows/promote-cn.yml'
       - 'scripts/openit*cn*.py'
@@ -20,6 +22,8 @@ on:
       - 'scripts/cargo-release*'
       - 'scripts/release-notes*'
       - 'client/public/releases/**'
+      - 'client/src/**'
+      - 'scripts/locales.test.mjs'
       - '.github/workflows/deploy-cn.yml'
       - '.github/workflows/promote-cn.yml'
       - 'scripts/openit*cn*.py'
@@ -40,6 +44,6 @@ jobs:
         with:
           node-version: '24'
       - run: node --test cargo/*regression.test.mjs
-      - run: node --test scripts/cargo-release-regression.test.mjs scripts/release-notes.test.mjs
+      - run: node --test scripts/cargo-release-regression.test.mjs scripts/release-notes.test.mjs scripts/locales.test.mjs
       - run: python3 scripts/openit_cn_test.py
       - run: python3 scripts/cargo-release-diagnostics.test.py

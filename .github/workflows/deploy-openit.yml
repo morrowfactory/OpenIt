@@ -97,7 +97,7 @@ jobs:
           pnpm check
           pnpm test:cargo
           node --test scripts/cargo-release-regression.test.mjs
-          node --test scripts/release-notes.test.mjs
+          node --test scripts/release-notes.test.mjs scripts/locales.test.mjs
           pnpm build
           test -f dist/index.js
 
@@ -220,7 +220,9 @@ jobs:
           if [[ "$SCOPE" != cargo ]]; then
             for host in openit.cc www.openit.cc; do
               curl -fsSL --retry 3 "https://$host/releases/?$RELEASE_SHA" | cmp - release/dist/public/releases/index.html
-              curl -fsSL --retry 3 "https://$host/releases/style.css?$RELEASE_SHA" | cmp - release/dist/public/releases/style.css
+              for asset in style.css language.js messages.js locale.js; do
+                curl -fsSL --retry 3 "https://$host/releases/$asset?$RELEASE_SHA" | cmp - "release/dist/public/releases/$asset"
+              done
             done
           fi
           if [[ "$SCOPE" == frontend ]]; then

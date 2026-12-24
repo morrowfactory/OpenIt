@@ -1,9 +1,12 @@
+import { useI18n } from "@/i18n";
+import { ui } from "@/i18n/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle, Home } from "lucide-react";
 import { useLocation } from "wouter";
 
 export default function NotFound() {
+  useI18n();
   const [, setLocation] = useLocation();
 
   const handleGoHome = () => {
@@ -24,13 +27,12 @@ export default function NotFound() {
           <h1 className="text-4xl font-bold text-slate-900 mb-2">404</h1>
 
           <h2 className="text-xl font-semibold text-slate-700 mb-4">
-            页面不存在
+            {ui("页面不存在")}
           </h2>
 
           <p className="text-slate-600 mb-8 leading-relaxed">
-            您访问的页面不存在。
-            <br />
-            可能已被移动、删除，或链接输入有误。
+            {ui("您访问的页面不存在。")} <br />
+            {ui("可能已被移动、删除，或链接输入有误。")}
           </p>
 
           <div
@@ -42,7 +44,7 @@ export default function NotFound() {
               className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg"
             >
               <Home className="w-4 h-4 mr-2" />
-              返回首页
+              {ui("返回首页")}
             </Button>
           </div>
         </CardContent>

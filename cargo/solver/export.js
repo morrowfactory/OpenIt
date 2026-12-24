@@ -76,5 +76,5 @@ export function loadingStepsCsv(input, result) {
   rows.push([], ['求解器', result.solverVersion], ['布局指纹', result.layoutFingerprint],
     ['说明', '卸货按每柜步骤逆序；本清单不是运输安全认证。']);
   for (const warning of new Set([...result.warnings, ...result.audit.warnings, ...result.operations.warnings])) rows.push(['警告', warning]);
-  return '\ufeff' + rows.map(row => row.map(cell).join(',')).join('\r\n');
+  return '\ufeff' + rows.map(row => row.map(value => cell(globalThis.cargoText?.(value) ?? value)).join(',')).join('\r\n');
 }

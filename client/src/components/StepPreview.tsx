@@ -1,3 +1,4 @@
+import { ui, uiError } from "@/i18n/ui";
 import { useState, useEffect, useRef } from "react";
 import ThreeViewer, { type ParsedMeshData } from "@/components/ThreeViewer";
 import { parseFile } from "@/lib/fileParser";
@@ -35,7 +36,7 @@ export default function StepPreview({ fileUrl, fileName, fileExt, className }: S
 
         // Fetch file from S3
         const response = await fetch(fileUrl);
-        if (!response.ok) throw new Error(`下载失败: ${response.status}`);
+        if (!response.ok) throw new Error(`${ui("下载失败: ")}${response.status}`);
         const blob = await response.blob();
         const file = new File([blob], fileName || `model.${fileExt}`);
 
@@ -57,7 +58,7 @@ export default function StepPreview({ fileUrl, fileName, fileExt, className }: S
       } catch (err: any) {
         if (cancelled) return;
         console.error("[StepPreview] Error:", err);
-        setErrorMsg(err.message || "加载失败");
+        setErrorMsg(uiError(err.message) || ui("加载失败"));
         setStatus("error");
       }
     }
@@ -73,7 +74,7 @@ export default function StepPreview({ fileUrl, fileName, fileExt, className }: S
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm z-10">
           <Loader2 className="w-8 h-8 animate-spin text-blue-500 mb-3" />
           <p className="text-sm text-muted-foreground">
-            {status === "loading" ? "正在下载 3D 模型..." : "正在解析 3D 模型（首次加载需初始化 WASM 引擎）..."}
+            {status === "loading" ? ui("正在下载 3D 模型...") : ui("正在解析 3D 模型（首次加载需初始化 WASM 引擎）...")}
           </p>
         </div>
       )}
@@ -91,10 +92,10 @@ export default function StepPreview({ fileUrl, fileName, fileExt, className }: S
       {/* Info bar */}
       {parseInfo && status === "ready" && (
         <div className="absolute bottom-2 left-2 right-2 flex items-center justify-center gap-4 text-xs text-muted-foreground bg-white/70 backdrop-blur-sm rounded-md py-1.5 px-3">
-          <span>网格: {parseInfo.meshCount}</span>
-          <span>顶点: {parseInfo.vertexCount.toLocaleString()}</span>
-          <span>解析: {parseInfo.parseTime}ms</span>
-          <span className="text-slate-400">左键旋转 / 滚轮缩放 / 右键平移</span>
+          <span>{ui("网格:")} {parseInfo.meshCount}</span>
+          <span>{ui("顶点:")} {parseInfo.vertexCount.toLocaleString()}</span>
+          <span>{ui("解析:")} {parseInfo.parseTime}ms</span>
+          <span className="text-slate-400">{ui("左键旋转 / 滚轮缩放 / 右键平移")}</span>
         </div>
       )}
     </div>

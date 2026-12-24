@@ -1,3 +1,4 @@
+import { ui } from "@/i18n/ui";
 import { useState, useRef, useCallback, useEffect, forwardRef, useImperativeHandle } from "react";
 import {
   Play,
@@ -332,7 +333,7 @@ const VideoViewer = forwardRef<VideoViewerHandle, VideoViewerProps>(
         {!isLoaded && (
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <div className="w-12 h-12 rounded-full border-4 border-white/20 border-t-white animate-spin mb-4" />
-            <p className="text-white/80 text-sm">加载视频中...</p>
+            <p className="text-white/80 text-sm">{ui("加载视频中...")}</p>
           </div>
         )}
 
@@ -377,7 +378,7 @@ const VideoViewer = forwardRef<VideoViewerHandle, VideoViewerProps>(
                   size="icon"
                   className="h-8 w-8 text-white hover:bg-white/20 hover:text-white"
                   onClick={() => skip(-10)}
-                  title="后退 10 秒"
+                  title={ui("后退 10 秒")}
                 >
                   <SkipBack className="w-4 h-4" />
                 </Button>
@@ -388,7 +389,7 @@ const VideoViewer = forwardRef<VideoViewerHandle, VideoViewerProps>(
                   size="icon"
                   className="h-8 w-8 text-white hover:bg-white/20 hover:text-white"
                   onClick={() => skip(10)}
-                  title="前进 10 秒"
+                  title={ui("前进 10 秒")}
                 >
                   <SkipForward className="w-4 h-4" />
                 </Button>
@@ -436,7 +437,7 @@ const VideoViewer = forwardRef<VideoViewerHandle, VideoViewerProps>(
                       setCurrentTime(0);
                     }
                   }}
-                  title="重新播放"
+                  title={ui("重新播放")}
                 >
                   <RotateCcw className="w-4 h-4" />
                 </Button>
@@ -448,7 +449,7 @@ const VideoViewer = forwardRef<VideoViewerHandle, VideoViewerProps>(
                     size="icon"
                     className="h-8 w-8 text-white hover:bg-white/20 hover:text-white"
                     onClick={handleDownload}
-                    title="下载视频"
+                    title={ui("下载视频")}
                   >
                     <Download className="w-4 h-4" />
                   </Button>
@@ -460,7 +461,7 @@ const VideoViewer = forwardRef<VideoViewerHandle, VideoViewerProps>(
                   size="icon"
                   className="h-8 w-8 text-white hover:bg-white/20 hover:text-white"
                   onClick={toggleFullscreen}
-                  title={isFullscreen ? "退出全屏" : "全屏"}
+                  title={isFullscreen ? ui("退出全屏") : ui("全屏")}
                 >
                   {isFullscreen ? (
                     <Minimize className="w-4 h-4" />

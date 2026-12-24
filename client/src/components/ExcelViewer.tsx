@@ -1,3 +1,4 @@
+import { ui, uiError } from "@/i18n/ui";
 import { useEffect, useState, useCallback } from "react";
 import * as XLSX from "xlsx";
 import { Download, ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
@@ -75,7 +76,7 @@ export default function ExcelViewer({ file, hideDownload, onInfo }: ExcelViewerP
         setLoading(false);
       } catch (err: any) {
         if (!cancelled) {
-          setError(err.message || "Excel 文件加载失败");
+          setError(uiError(err.message) || ui("Excel 文件加载失败"));
           setLoading(false);
         }
       }
@@ -113,7 +114,7 @@ export default function ExcelViewer({ file, hideDownload, onInfo }: ExcelViewerP
         <div className="text-center">
           <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
           <p className="text-sm text-muted-foreground">
-            正在解析 Excel 文件...
+            {ui("正在解析 Excel 文件...")}
           </p>
         </div>
       </div>
@@ -124,7 +125,7 @@ export default function ExcelViewer({ file, hideDownload, onInfo }: ExcelViewerP
     return (
       <div className="w-full h-full flex items-center justify-center bg-muted/30">
         <div className="text-center text-destructive">
-          <p className="text-sm">Excel 加载失败: {error}</p>
+          <p className="text-sm">{ui("Excel 加载失败:")} {error}</p>
         </div>
       </div>
     );
@@ -198,7 +199,7 @@ export default function ExcelViewer({ file, hideDownload, onInfo }: ExcelViewerP
             </table>
             {currentSheet.rows.length > 1000 && (
               <div className="text-center py-3 text-xs text-muted-foreground">
-                仅显示前 1000 行（共 {currentSheet.rows.length} 行）
+                {ui("仅显示前 1000 行（共")} {currentSheet.rows.length} {ui("行）")}
               </div>
             )}
           </div>
@@ -209,29 +210,29 @@ export default function ExcelViewer({ file, hideDownload, onInfo }: ExcelViewerP
       <div className="flex items-center justify-between px-4 py-2 bg-background/80 backdrop-blur border-t">
         <span className="text-xs text-muted-foreground">
           {currentSheet
-            ? `${currentSheet.rows.length + 1} 行 × ${currentSheet.headers.length} 列`
+            ? `${currentSheet.rows.length + 1}${ui(" 行 × ")}${currentSheet.headers.length}${ui(" 列")}`
             : ""}
-          {" · "}缩放: {scale}%
+          {" · "}{ui("缩放:")} {scale}%
         </span>
         <div className="flex items-center gap-1">
           <button
             onClick={zoomIn}
             className="p-1.5 rounded-md hover:bg-muted transition-colors"
-            title="放大"
+            title={ui("放大")}
           >
             <ZoomIn className="w-4 h-4" />
           </button>
           <button
             onClick={zoomOut}
             className="p-1.5 rounded-md hover:bg-muted transition-colors"
-            title="缩小"
+            title={ui("缩小")}
           >
             <ZoomOut className="w-4 h-4" />
           </button>
           <button
             onClick={fitPage}
             className="p-1.5 rounded-md hover:bg-muted transition-colors"
-            title="重置缩放"
+            title={ui("重置缩放")}
           >
             <Maximize2 className="w-4 h-4" />
           </button>
@@ -239,7 +240,7 @@ export default function ExcelViewer({ file, hideDownload, onInfo }: ExcelViewerP
             <button
               onClick={downloadFile}
               className="p-1.5 rounded-md hover:bg-muted transition-colors"
-              title="下载"
+              title={ui("下载")}
             >
               <Download className="w-4 h-4" />
             </button>

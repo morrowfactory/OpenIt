@@ -1,3 +1,4 @@
+import { ui } from "@/i18n/ui";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { ZoomIn, ZoomOut, RotateCw, Maximize, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -141,22 +142,22 @@ export default function ImageViewer({
 
       {/* Toolbar */}
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-white/90 backdrop-blur-sm rounded-lg shadow-lg border px-2 py-1.5">
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleZoomIn} title="放大">
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleZoomIn} title={ui("放大")}>
           <ZoomIn className="w-4 h-4" />
         </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleZoomOut} title="缩小">
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleZoomOut} title={ui("缩小")}>
           <ZoomOut className="w-4 h-4" />
         </Button>
         <div className="w-px h-5 bg-border mx-1" />
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleRotate} title="旋转 90°">
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleRotate} title={ui("旋转 90°")}>
           <RotateCw className="w-4 h-4" />
         </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleFit} title="适应窗口">
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleFit} title={ui("适应窗口")}>
           <Maximize className="w-4 h-4" />
         </Button>
         <div className="w-px h-5 bg-border mx-1" />
         {!hideDownload && (
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleDownload} title="下载">
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleDownload} title={ui("下载")}>
             <Download className="w-4 h-4" />
           </Button>
         )}

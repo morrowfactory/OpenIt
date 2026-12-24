@@ -1,3 +1,4 @@
+import { ui } from "@/i18n/ui";
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -20,7 +21,7 @@ export default function MarkdownViewer({ file, hideDownload }: MarkdownViewerPro
         const text = await file.text();
         setContent(text);
       } catch (err) {
-        setError("无法读取 Markdown 文件");
+        setError(ui("无法读取 Markdown 文件"));
         console.error("Markdown read error:", err);
       } finally {
         setLoading(false);
@@ -34,7 +35,7 @@ export default function MarkdownViewer({ file, hideDownload }: MarkdownViewerPro
       <div className="w-full h-full flex items-center justify-center" style={{ minHeight: "400px" }}>
         <div className="text-center">
           <div className="w-10 h-10 border-3 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-500">正在加载 Markdown 文件...</p>
+          <p className="text-sm text-gray-500">{ui("正在加载 Markdown 文件...")}</p>
         </div>
       </div>
     );

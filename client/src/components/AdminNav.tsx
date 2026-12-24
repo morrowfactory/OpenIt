@@ -1,3 +1,4 @@
+import { ui } from "@/i18n/ui";
 import { Link, useLocation } from "wouter";
 import { BarChart3, Users, FileBox, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,10 +7,10 @@ interface AdminNavProps {
   onLogout: () => void;
 }
 
-const navItems = [
-  { path: "/admin/stats", label: "上传统计", icon: BarChart3 },
-  { path: "/admin/users", label: "用户管理", icon: Users },
-  { path: "/admin/files", label: "文件管理", icon: FileBox },
+const navItems = () => [
+  { path: "/admin/stats", label: ui("上传统计"), icon: BarChart3 },
+  { path: "/admin/users", label: ui("用户管理"), icon: Users },
+  { path: "/admin/files", label: ui("文件管理"), icon: FileBox },
 ];
 
 export default function AdminNav({ onLogout }: AdminNavProps) {
@@ -21,10 +22,10 @@ export default function AdminNav({ onLogout }: AdminNavProps) {
         <div className="flex items-center gap-1">
           <Link href="/">
             <span className="text-sm font-bold text-slate-700 mr-3 cursor-pointer hover:text-blue-600 transition-colors">
-              零件云图 后台
+              {ui("零件云图 后台")}
             </span>
           </Link>
-          {navItems.map((item) => {
+          {navItems().map((item) => {
             const isActive = location === item.path;
             const Icon = item.icon;
             return (
@@ -48,7 +49,7 @@ export default function AdminNav({ onLogout }: AdminNavProps) {
           onClick={onLogout}
         >
           <LogOut className="w-4 h-4" />
-          退出
+          {ui("退出")}
         </Button>
       </div>
     </header>
