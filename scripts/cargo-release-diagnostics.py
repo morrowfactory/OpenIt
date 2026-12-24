@@ -74,7 +74,16 @@ def scan(path, metadata=False):
         st = p.lstat()
         require(st.st_dev == device and not p.is_symlink() and not os.path.ismount(str(p)), '链接或挂载点')
         size += getattr(st, 'st_blocks', 0) * 512
-        if p != path:
+        # 旧安装器在两次交换后留下两个固定探针，只接受原始单字节内容。
+        relative = str(p.relative_to(path))
+        probe = re.fullmatch(r'\.exchange-probe-([ab])(/value)?', relative) if path == RELEASE / RESTORE else None
+        if probe:
+            if probe.group(2):
+                require(p.is_file() and st.st_nlink == 1 and st.st_size == 1 and
+                        p.read_bytes() == probe.group(1).encode(), '交换探针内容异常')
+            else:
+                require(p.is_dir() and list(p.iterdir()) == [p / 'value'], '交换探针目录异常')
+        elif p != path:
             if metadata:
                 require(p.name in META and p.is_file(), '非预期诊断记录')
             else:
@@ -90,7 +99,7 @@ def scan(path, metadata=False):
                     for member in archive:
                         require(member.isdir() or member.isfile(), '归档含特殊文件')
                         code(member.name)
-            if path != p and not metadata:
+            if path != p and not metadata and not probe:
                 require(p.name in UNITS or p.name == '.gitkeep' or p.suffix in
                         '.js .ts .conf .mjs .css .html .patch .json .sh .txt .xml .woff .wasm .svg .png .ico .woff2 .map'.split(), '非预期文件扩展名')
             h.update(bytes.fromhex(digest(p)))
