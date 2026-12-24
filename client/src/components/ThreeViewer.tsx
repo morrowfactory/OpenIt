@@ -27,14 +27,15 @@ interface ThreeViewerProps {
 }
 
 export interface ParsedMeshData {
+  batched?: boolean;
   meshes: Array<{
     name: string;
     color?: [number, number, number];
     attributes: {
-      position: { array: number[] };
-      normal?: { array: number[] };
+      position: { array: number[] | Float32Array };
+      normal?: { array: number[] | Float32Array };
     };
-    index: { array: number[] };
+    index: { array: number[] | Uint32Array };
   }>;
   root?: {
     name: string;
@@ -282,7 +283,8 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
         const geometry = new THREE.BufferGeometry();
 
         // Position
-        const positions = new Float32Array(meshItem.attributes.position.array);
+        const points = meshItem.attributes.position.array;
+        const positions = points instanceof Float32Array ? points : new Float32Array(points);
         geometry.setAttribute(
           "position",
           new THREE.BufferAttribute(positions, 3)
@@ -290,7 +292,8 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
 
         // Normal
         if (meshItem.attributes.normal) {
-          const normals = new Float32Array(meshItem.attributes.normal.array);
+          const values = meshItem.attributes.normal.array;
+          const normals = values instanceof Float32Array ? values : new Float32Array(values);
           geometry.setAttribute(
             "normal",
             new THREE.BufferAttribute(normals, 3)
@@ -301,7 +304,8 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
 
         // Index
         if (meshItem.index && meshItem.index.array) {
-          const indices = new Uint32Array(meshItem.index.array);
+          const values = meshItem.index.array;
+          const indices = values instanceof Uint32Array ? values : new Uint32Array(values);
           geometry.setIndex(new THREE.BufferAttribute(indices, 1));
         }
 

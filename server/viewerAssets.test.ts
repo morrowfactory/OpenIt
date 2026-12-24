@@ -10,6 +10,7 @@ describe("self-hosted CAD viewer assets", () => {
   it("does not use the retired CloudFront CAD asset host", () => {
     const sources = [
       read("client/src/lib/fileParser.ts"),
+      read("client/src/lib/occt.ts"),
       read("client/src/lib/cadFontConfig.ts"),
       read("client/src/components/DwgViewerComponent.tsx"),
     ];
@@ -18,7 +19,7 @@ describe("self-hosted CAD viewer assets", () => {
   });
 
   it("uses same-origin WASM and CAD data paths", () => {
-    expect(read("client/src/lib/fileParser.ts")).toContain(
+    expect(read("client/src/lib/occt.ts")).toContain(
       '"/assets/vendor/v1/occt-import-js/occt-import-js.wasm"'
     );
     expect(read("client/src/lib/cadFontConfig.ts")).toContain(
