@@ -6,6 +6,10 @@ on:
         description: 当前 main 的完整提交号
         required: true
         type: string
+      retire_48:
+        description: 仅清理已确认失效的第 48 号 PR 诊断包
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -18,6 +22,7 @@ jobs:
     timeout-minutes: 5
     environment: production-openit-coriton-cn
     env:
+      RETIRE_48: ${{ inputs.retire_48 }}
       SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +32,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$SHA"
           python3 scripts/openit_cn_test.py
-      - name: 启用策略、回读版本并预演
+      - name: 启用策略并预演，按需清理指定诊断包
         env:
           KEY: ${{ secrets.CN_KEY }}
           PIN: ${{ secrets.CN_HOST_KEY }}
@@ -48,3 +53,12 @@ jobs:
           current=$(curl -fsS "https://openit.coriton.cn/cn-release.txt?$SHA")
           [[ "$current" =~ ^[a-f0-9]{40}$ ]]
           echo "plan $current $digest" | remote | tee -a "$GITHUB_STEP_SUMMARY" | grep -Fx "plan=$current"
+          if [[ "$RETIRE_48" == true ]]; then
+            test "$current" = "0bfecc5ffc1fabd8c5a496d95593a499ff4cf398"
+            curl -fsS https://openit.coriton.cn/healthz | jq -e '.ok and .service=="openit"'
+            test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SHA"
+            echo "retire-48 $SHA $digest" | remote | tee -a "$GITHUB_STEP_SUMMARY" | tee "$RUNNER_TEMP/cleanup.txt"
+            grep -Fx "retired=11becbccc38c2f02359749ce070517e2babdc363" "$RUNNER_TEMP/cleanup.txt"
+            echo "plan $current $digest" | remote | grep -Fx "plan=$current"
+            test "$(curl -fsS "https://openit.coriton.cn/cn-release.txt?$SHA")" = "$current"
+          fi
