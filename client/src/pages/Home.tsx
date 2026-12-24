@@ -1,5 +1,6 @@
 import { loadStepSample } from "@/lib/stepSample";
-import { uiError } from "@/i18n/ui";
+import type { StepOptions } from "@/lib/stepReader";
+import { ui, uiError } from "@/i18n/ui";
 import { lazy, Suspense, useState, useCallback, useRef, useMemo, useEffect } from "react";
 import "@/studio.css";
 import { Button } from "@/components/ui/button";
@@ -74,9 +75,9 @@ function ViewerLoading() {
   );
 }
 
-async function parseMeshFile(file: File, quality: MeshQuality) {
+async function parseMeshFile(file: File, quality: MeshQuality, options?: StepOptions) {
   const { parseFile } = await import("@/lib/fileParser");
-  return parseFile(file, quality);
+  return parseFile(file, quality, options);
 }
 
 function getRemotePreviewUrl(url: string): string {
@@ -475,6 +476,27 @@ export default function Home() {
 
   const [meshQuality, setMeshQuality] = useState<MeshQuality>("standard");
   const [isReparsing, setIsReparsing] = useState(false);
+  const stepJob = useRef<AbortController | null>(null);
+  const [stepProgress, setStepProgress] = useState("");
+  useEffect(() => () => stepJob.current?.abort(), []);
+
+  const parseSelected = useCallback(async (file: File, quality: MeshQuality) => {
+    const ext = getFileExtension(file.name);
+    if (ext !== "stp" && ext !== "step") return parseMeshFile(file, quality);
+    const job = new AbortController();
+    stepJob.current = job;
+    setStepProgress("");
+    try {
+      return await parseMeshFile(file, quality, {
+        signal: job.signal,
+        onProgress: (current, total) => setStepProgress(current + " / " + total),
+      });
+    } finally {
+      stepJob.current = null;
+      setStepProgress("");
+    }
+  }, []);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const viewerContainerRef = useRef<HTMLDivElement>(null);
   const videoViewerRef = useRef<VideoViewerHandle>(null);
@@ -970,7 +992,7 @@ export default function Home() {
       try {
         const { data, parseTime: pt } = preview
           ? { data: preview, parseTime: 0 }
-          : await parseMeshFile(file, meshQuality);
+          : await parseSelected(file, meshQuality);
         setMeshData(data);
         setParseTime(pt);
         setMeshCount(data.meshes.length);
@@ -983,11 +1005,16 @@ export default function Home() {
 
         setStatus("ready");
       } catch (err: any) {
+        if (err.name === "AbortError") {
+          setCurrentFileObj(null);
+          setStatus("idle");
+          return;
+        }
         setStatus("error");
-        setErrorMsg(uiError(err.message) || t("home.parseFailed"));
+        setErrorMsg(err.message || t("home.parseFailed"));
       }
     }
-  }, [meshQuality, t]);
+  }, [meshQuality, parseSelected, t]);
 
   async function openSample(name: string) {
     setLoadingSample(true);
@@ -1012,7 +1039,7 @@ export default function Home() {
   // Re-parse 3D file when quality changes
   const handleQualityChange = useCallback(async (newQuality: MeshQuality) => {
     if (newQuality === meshQuality) return;
-    setMeshQuality(newQuality);
+
     // If we have a loaded 3D file, re-parse it with the new quality
     if (viewerMode === "3d" && currentFileObj && status === "ready") {
       const ext = getFileExtension(currentFileObj.name);
@@ -1021,7 +1048,8 @@ export default function Home() {
         setIsReparsing(true);
         setStatus("parsing");
         try {
-          const { data, parseTime: pt } = await parseMeshFile(currentFileObj, newQuality);
+          const { data, parseTime: pt } = await parseSelected(currentFileObj, newQuality);
+          setMeshQuality(newQuality);
           setMeshData(data);
           setParseTime(pt);
           setMeshCount(data.meshes.length);
@@ -1033,14 +1061,14 @@ export default function Home() {
           setStatus("ready");
           toast.success(t("home.qualityChanged").replace("{quality}", t(`quality.${newQuality}`)));
         } catch (err: any) {
-          setStatus("error");
-          setErrorMsg(uiError(err.message) || t("home.reparseFailed"));
+          setStatus("ready");
+          if (err.name !== "AbortError") toast.error(uiError(err.message) || t("home.reparseFailed"));
         } finally {
           setIsReparsing(false);
         }
       }
     }
-  }, [meshQuality, viewerMode, currentFileObj, status, t]);
+  }, [meshQuality, viewerMode, currentFileObj, status, parseSelected, t]);
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -1348,12 +1376,21 @@ export default function Home() {
                     <h3 className="text-lg font-semibold text-foreground mb-2">
                       {t("home.parsingFile")}
                     </h3>
-                    <p className="text-muted-foreground text-sm">
+                    <p className="max-w-full px-4 text-center text-muted-foreground text-sm break-all">
                       {fileName} ({formatFileSize(fileSize)})
                     </p>
-                    <p className="text-muted-foreground text-xs mt-2">
-                      {t("home.stepWasmHint")}
-                    </p>
+                    {["stp", "step"].includes(fileExt) && (
+                      <>
+                        <p role="status" className="text-muted-foreground text-xs mt-2 px-3 text-center">
+                          {t("home.stepWasmHint")} {stepProgress}
+                        </p>
+                        {stepJob.current && (
+                          <Button variant="outline" className="mt-4" onClick={() => stepJob.current?.abort()}>
+                            {t("common.cancel")}
+                          </Button>
+                        )}
+                      </>
+                    )}
                   </div>
                 ) : viewerMode === "pdf" && docFile ? (
                   <PdfViewer
@@ -1621,8 +1658,11 @@ export default function Home() {
                         <span className="font-medium">{(parseTime / 1000).toFixed(2)}s</span>
                       </span>
                     )}
+                    {meshData?.batched && (
+                      <p className="w-full text-xs text-muted-foreground">{ui("装配体已分批加载，部分颜色和线型可能与原图不同。")}</p>
+                    )}
                     {["stp", "step", "igs", "iges"].includes(fileExt) && (
-                      <span className="flex items-center gap-1.5 ml-auto">
+                      <span className="ms-auto flex flex-wrap items-center gap-1.5">
                         <Zap className="w-3.5 h-3.5 text-muted-foreground" />
                         <span className="text-muted-foreground">{t("home.quality")}</span>
                         {(["fast", "standard", "high"] as MeshQuality[]).map((q) => (
@@ -1630,7 +1670,8 @@ export default function Home() {
                             key={q}
                             variant={meshQuality === q ? "default" : "ghost"}
                             size="sm"
-                            className="h-6 px-2 text-xs"
+                            aria-pressed={meshQuality === q}
+                            className="h-10 px-3 text-xs sm:h-7 sm:px-2"
                             disabled={isReparsing}
                             onClick={() => handleQualityChange(q)}
                           >

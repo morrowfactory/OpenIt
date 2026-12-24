@@ -1,4 +1,5 @@
-﻿import type { ParsedMeshData } from "@/components/ThreeViewer";
+﻿import { readStep, type StepOptions } from "./stepReader";
+import type { ParsedMeshData } from "@/components/ThreeViewer";
 import {
   getFileExtension,
   QUALITY_PRESETS,
@@ -14,89 +15,6 @@ export {
   QUALITY_PRESETS,
   type MeshQuality,
 } from "@/lib/fileMetadata";
-
-export const OCCT_WASM_URL =
-  "/assets/vendor/v1/occt-import-js/occt-import-js.wasm";
-
-let occtInstance: any = null;
-
-async function getOcctInstance(): Promise<any> {
-  if (occtInstance) return occtInstance;
-
-  // Pre-fetch WASM as ArrayBuffer to avoid MIME type issues with instantiateStreaming
-  const wasmResponse = await fetch(OCCT_WASM_URL);
-  if (!wasmResponse.ok) {
-    throw new Error(
-      `3D 预览引擎加载失败：${wasmResponse.status} ${wasmResponse.statusText} (${OCCT_WASM_URL})`
-    );
-  }
-  const wasmBinary = await wasmResponse.arrayBuffer();
-  const magic = new Uint8Array(
-    wasmBinary,
-    0,
-    Math.min(4, wasmBinary.byteLength)
-  );
-  if (
-    magic.length !== 4 ||
-    magic[0] !== 0x00 ||
-    magic[1] !== 0x61 ||
-    magic[2] !== 0x73 ||
-    magic[3] !== 0x6d
-  ) {
-    const contentType = wasmResponse.headers.get("content-type") || "unknown";
-    throw new Error(
-      `3D 预览引擎响应不是有效的 WebAssembly（Content-Type: ${contentType}）`
-    );
-  }
-
-  // Dynamic import of occt-import-js
-  const occtimportjs = (await import("occt-import-js")).default;
-
-  // Pass wasmBinary directly to bypass instantiateStreaming and avoid MIME errors
-  occtInstance = await occtimportjs({
-    wasmBinary: wasmBinary,
-    locateFile: (filename: string) => {
-      if (filename.endsWith(".wasm")) {
-        return OCCT_WASM_URL;
-      }
-      return filename;
-    },
-  });
-
-  return occtInstance;
-}
-
-export async function parseStepFile(
-  fileBuffer: Uint8Array,
-  quality: MeshQuality = "standard"
-): Promise<ParsedMeshData> {
-  const occt = await getOcctInstance();
-  const preset = QUALITY_PRESETS[quality];
-  const result = occt.ReadStepFile(fileBuffer, {
-    linearUnit: "millimeter",
-    linearDeflection: preset.linearDeflection,
-    angularDeflection: preset.angularDeflection,
-  });
-
-  if (!result.success) {
-    throw new Error("无法解析 STEP 文件，请检查文件是否完整，或重新导出后再试。");
-  }
-
-  return {
-    meshes: result.meshes.map((mesh: any) => ({
-      name: mesh.name || "unnamed",
-      color: mesh.color || undefined,
-      attributes: {
-        position: { array: Array.from(mesh.attributes.position.array) },
-        normal: mesh.attributes.normal
-          ? { array: Array.from(mesh.attributes.normal.array) }
-          : undefined,
-      },
-      index: { array: Array.from(mesh.index.array) },
-    })),
-    root: result.root,
-  };
-}
 
 export function parseStlFile(fileBuffer: ArrayBuffer): ParsedMeshData {
   const loader = new STLLoader();
@@ -239,6 +157,7 @@ export async function parseIgesFile(
   fileBuffer: Uint8Array,
   quality: MeshQuality = "standard"
 ): Promise<ParsedMeshData> {
+  const { getOcctInstance } = await import("./occt");
   const occt = await getOcctInstance();
   const preset = QUALITY_PRESETS[quality];
   const result = occt.ReadIgesFile(fileBuffer, {
@@ -269,14 +188,14 @@ export async function parseIgesFile(
 
 export async function parseFile(
   file: File,
-  quality: MeshQuality = "standard"
+  quality: MeshQuality = "standard",
+  options?: StepOptions
 ): Promise<{ data: ParsedMeshData; parseTime: number }> {
   const ext = getFileExtension(file.name);
   const startTime = performance.now();
 
   if (ext === "stp" || ext === "step") {
-    const buffer = await file.arrayBuffer();
-    const data = await parseStepFile(new Uint8Array(buffer), quality);
+    const data = await readStep(file, quality, options);
     return { data, parseTime: performance.now() - startTime };
   } else if (ext === "stl") {
     const buffer = await file.arrayBuffer();
