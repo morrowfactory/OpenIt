@@ -1,45 +1,79 @@
 import type { ParsedMeshData } from "@/components/ThreeViewer";
 import type { MeshQuality } from "./fileMetadata";
+import type { StepBatch } from "./step.worker";
 
 export type StepOptions = {
   signal?: AbortSignal;
-  onProgress?: (current: number, total: number) => void;
+  onProgress?: (current: number, total: number, preview: ParsedMeshData) => void;
 };
 
 export function readStep(file: File, quality: MeshQuality, options: StepOptions = {}) {
   return new Promise<ParsedMeshData>((resolve, reject) => {
     const { signal, onProgress } = options;
     if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL("./step.worker.ts", import.meta.url), { type: "module" });
-    } catch {
-      throw new Error("三维解析引擎加载失败，请检查网络后重试。");
-    }
-    const finish = () => {
-      worker.terminate();
+    const workers = new Set<Worker>();
+    const results: ParsedMeshData["meshes"][] = [];
+    let queue: StepBatch[] = [];
+    let total = 0;
+    let done = 0;
+
+    function finish(error?: Error) {
+      for (const worker of workers) worker.terminate();
+      workers.clear();
       signal?.removeEventListener("abort", cancel);
-    };
+      if (error) reject(error);
+      else resolve({ meshes: results.flat(), batched: total > 0 });
+    }
     function cancel() {
-      finish();
-      reject(new DOMException("Cancelled", "AbortError"));
+      finish(new DOMException("Cancelled", "AbortError"));
+    }
+    function next(worker: Worker, binary?: ArrayBuffer) {
+      const batch = queue.at(-1);
+      if (batch) {
+        worker.postMessage({ batch, quality, binary }, [batch.bytes.buffer]);
+        queue.pop();
+      } else {
+        worker.terminate();
+        workers.delete(worker);
+      }
+    }
+    function start() {
+      const worker = new Worker(new URL("./step.worker.ts", import.meta.url), { type: "module" });
+      workers.add(worker);
+      worker.onmessageerror = worker.onerror = () =>
+        finish(new Error("三维解析中断，请关闭其他页面后重试。"));
+      worker.onmessage = ({ data }) => {
+        if (!workers.has(worker)) return;
+        if (data.error) return finish(new Error(data.error));
+        if (data.batches) {
+          queue = data.batches;
+          total = queue.length;
+          // Show the lightest batch first, then schedule heavy work early.
+          queue.sort((a, b) => a.bytes.length - b.bytes.length);
+          queue.push(queue.shift()!);
+          next(worker, data.binary);
+          const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0;
+          if (memory >= 8 && navigator.hardwareConcurrency >= 4 && file.size <= 80 * 1024 * 1024) {
+            try {
+              next(start(), data.binary);
+            } catch {
+              // Browsers can limit the number of workers. The first worker drains the queue.
+            }
+          }
+          return;
+        }
+        results[data.id ?? 0] = data.meshes;
+        if (++done >= total) return finish();
+        next(worker);
+        onProgress?.(done, total, { meshes: results.flat(), batched: true });
+      };
+      return worker;
     }
     signal?.addEventListener("abort", cancel, { once: true });
-    worker.onmessage = ({ data }) => {
-      if (data.current) return onProgress?.(data.current, data.total);
-      finish();
-      if (data.error) reject(new Error(data.error));
-      else resolve(data);
-    };
-    worker.onmessageerror = worker.onerror = () => {
-      finish();
-      reject(new Error("三维解析中断，请关闭其他页面后重试。"));
-    };
     try {
-      worker.postMessage({ file, quality });
+      start().postMessage({ file, quality });
     } catch {
-      finish();
-      reject(new Error("无法读取文件，请先将文件下载到本机后重试。"));
+      finish(new Error("三维解析引擎加载失败，请检查网络后重试。"));
     }
   });
 }

@@ -6,9 +6,7 @@ export const OCCT_WASM_URL =
 type Occt = Awaited<ReturnType<typeof occtimportjs>>;
 let occtInstance: Occt | null = null;
 
-export async function getOcctInstance(): Promise<Occt> {
-  if (occtInstance) return occtInstance;
-
+export async function fetchOcctBinary() {
   // Pre-fetch WASM as ArrayBuffer to avoid MIME type issues with instantiateStreaming
   const wasmResponse = await fetch(OCCT_WASM_URL);
   if (!wasmResponse.ok) {
@@ -35,9 +33,15 @@ export async function getOcctInstance(): Promise<Occt> {
     );
   }
 
+  return wasmBinary;
+}
+
+export async function getOcctInstance(binary?: ArrayBuffer): Promise<Occt> {
+  if (occtInstance) return occtInstance;
+  const wasmBinary = binary ?? await fetchOcctBinary();
   // Pass wasmBinary directly to bypass instantiateStreaming and avoid MIME errors
   occtInstance = await occtimportjs({
-    wasmBinary: wasmBinary,
+    wasmBinary,
     locateFile: (filename: string) => {
       if (filename.endsWith(".wasm")) {
         return OCCT_WASM_URL;

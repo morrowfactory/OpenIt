@@ -1,5 +1,5 @@
-// Keep the complete assembly tree and its placements in each pass. OCCT applies
-// the original transforms. Only simple solid BREP assemblies are split.
+// Keep each solid's paths to the assembly roots. OCCT applies the original
+// placements. Only simple solid BREP assemblies are split.
 const invalid = "无法完整生成装配体，请尝试导出较小的子装配体。";
 
 export function splitAssembly(bytes: Uint8Array, limit = 5 * 1024 * 1024) {
@@ -54,6 +54,7 @@ export function splitAssembly(bytes: Uint8Array, limit = 5 * 1024 * 1024) {
     if (refs.length < 3 || type(refs[0]) !== "AXIS2_PLACEMENT_3D" ||
         refs.slice(1, -1).some(x => type(x) !== "MANIFOLD_SOLID_BREP")) return;
   }
+  const rootRep = new Map<number, number>();
   for (const id of roots) {
     if (type(id) !== "SHAPE_DEFINITION_REPRESENTATION") continue;
     const [shape, rep] = references(records.get(id)!);
@@ -61,6 +62,28 @@ export function splitAssembly(bytes: Uint8Array, limit = 5 * 1024 * 1024) {
     const product = references(records.get(shape)!).at(-1);
     if (!product || products.has(product)) return;
     products.set(product, rep);
+    rootRep.set(id, rep);
+  }
+  // Keep unknown links rather than guessing at their placement.
+  for (const id of roots) {
+    if (type(id) !== "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION") continue;
+    const shape = references(records.get(id)!)[1];
+    if (type(shape) !== "PRODUCT_DEFINITION_SHAPE") continue;
+    const usage = references(records.get(shape)!).at(-1);
+    if (!usage || type(usage) !== "NEXT_ASSEMBLY_USAGE_OCCURRENCE") continue;
+    const child = references(records.get(usage)!)[1];
+    const rep = products.get(child);
+    if (rep) rootRep.set(id, rep);
+  }
+  function activeRoots(active: Set<number>) {
+    const enabled = new Set(active);
+    for (let size = -1; size !== enabled.size;) {
+      size = enabled.size;
+      for (const [parent, children] of assemblies) {
+        if (children.some(child => enabled.has(products.get(child)!))) enabled.add(products.get(parent)!);
+      }
+    }
+    return roots.filter(id => !rootRep.has(id) || enabled.has(rootRep.get(id)!));
   }
   const count = new Map<number, number>();
   const pending = [...products.keys()].filter(id => !used.has(id));
@@ -110,7 +133,7 @@ export function splitAssembly(bytes: Uint8Array, limit = 5 * 1024 * 1024) {
   return batches.map(active => ({
     expected: [...active].reduce((sum, id) => sum + count.get(id)! * (solids.get(id)!.length - 2), 0),
     read() {
-      const { lines } = collect(roots, active);
+      const { lines } = collect(activeRoots(active), active);
       return new TextEncoder().encode([header, ...lines.values(), "ENDSEC;\nEND-ISO-10303-21;"].join("\n"));
     },
   }));
