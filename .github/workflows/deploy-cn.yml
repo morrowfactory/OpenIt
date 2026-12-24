@@ -10,7 +10,12 @@ on:
         description: 当前 main 的完整提交号
         required: true
         type: string
+      resume_run_id:
+        description: 仅用于补登记已通过公网验收的在役版本，填写原国内站运行编号
+        required: false
+        type: string
 permissions:
+  actions: read
   contents: read
 concurrency:
   group: production-openit-coriton-cn
@@ -97,9 +102,29 @@ jobs:
           echo "$SHA" > dist/public/cn-release.txt
           test -s dist/public/assets/vendor/v1/asset-manifest.json
           tar -C dist -czf cn.tgz index.js public
+      - name: 核对指定的上次公网验收记录
+        id: resume
+        if: steps.cargo.outputs.publish == 'yes' && github.event_name == 'workflow_dispatch' && inputs.resume_run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.resume_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[1-9][0-9]+$ ]]
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
+          gh api "$run" > prior-run.json
+          gh api "$run/attempts/1/jobs" > prior-jobs.json
+          prior=$(python3 scripts/openit_cn_resume.py prior-run.json prior-jobs.json)
+          test "$prior" != "$SHA"
+          git merge-base --is-ancestor "$prior" "$SHA"
+          url=https://openit.coriton.cn
+          test "$(curl -fsS "$url/cn-release.txt?$SHA")" = "$prior"
+          curl -fsS "$url/healthz" | jq -e '.ok and .service=="openit"'
+          echo "verified=$prior" >> "$GITHUB_OUTPUT"
       - name: 安装并核实国内站版本
         if: steps.cargo.outputs.publish == 'yes'
         env:
+          VERIFIED: ${{ steps.resume.outputs.verified }}
           KEY: ${{ secrets.CN_KEY }}
           PIN: ${{ secrets.CN_HOST_KEY }}
         run: |
@@ -113,6 +138,12 @@ jobs:
           previous=$(curl -fsS "https://openit.coriton.cn/cn-release.txt?$SHA")
           [[ "$previous" =~ ^[a-f0-9]{40}$ ]]
           if [[ "$previous" == "$SHA" ]]; then exit 0; fi
+          if [[ -n "$VERIFIED" ]]; then
+            test "$previous" = "$VERIFIED"
+            echo "accept $previous $digest" |
+              ssh -T -i "$RUNNER_TEMP/key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known" openit-zh-deploy@120.79.245.226 |
+              tee -a "$GITHUB_STEP_SUMMARY" | grep -Fx "accept=$previous"
+          fi
           echo "plan $previous $digest" |
             ssh -T -i "$RUNNER_TEMP/key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known" openit-zh-deploy@120.79.245.226 |
             grep -Fx "plan=$previous"

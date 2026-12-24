@@ -6,6 +6,31 @@ import tempfile
 import unittest
 
 import openit_cn_retention as policy
+from openit_cn_resume import verified_revision
+
+
+class ResumeTest(unittest.TestCase):
+    def test_only_accept_finalization_failure(self):
+        sha = 'a' * 40
+        run = dict(id=42, head_sha=sha, path='.github/workflows/deploy-cn.yml', head_branch='main',
+                   event='workflow_run', run_attempt=1, conclusion='failure')
+        job = dict(name='deploy', run_id=42, head_sha=sha, run_attempt=1, conclusion='failure', steps=[
+            dict(name='安装并核实国内站版本', conclusion='success'),
+            dict(name='公网验收', conclusion='success'),
+            dict(name='公网验收后保留当前版和两个回滚版本', conclusion='failure'),
+        ])
+        jobs = dict(total_count=1, jobs=[job])
+        self.assertEqual(verified_revision(run, jobs), sha)
+        for change in [dict(id=43), dict(head_sha='b' * 40), dict(run_attempt=2),
+                       dict(head_branch='other'), dict(path='other.yml'), dict(event='pull_request')]:
+            with self.assertRaises(ValueError):
+                verified_revision({**run, **change}, jobs)
+        for step in job['steps']:
+            original = step['conclusion']
+            step['conclusion'] = 'skipped'
+            with self.assertRaises(ValueError):
+                verified_revision(run, jobs)
+            step['conclusion'] = original
 
 
 class RetentionTest(unittest.TestCase):
