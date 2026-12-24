@@ -62,6 +62,7 @@
 
   window.cargoText = translate;
   window.localizeCargo = localize;
+  document.title = 'Open Cargo Planner · 装柜方案';
   localize(document.querySelector('title'));
   new MutationObserver(records => {
     for (const record of records) {
