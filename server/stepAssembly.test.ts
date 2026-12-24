@@ -49,6 +49,8 @@ describe("STEP assembly preview", () => {
 
   it("keeps the original reader for single batches, unsupported or truncated files", () => {
     expect(splitAssembly(encode(assembly))).toBeUndefined();
+    expect(splitAssembly(encode("\uFEFF" + assembly), 1)).toBeUndefined();
+    expect(splitAssembly(encode(assembly.replace("bolt", "螺栓")), 1)).toBeUndefined();
     expect(splitAssembly(encode(assembly.replace("MANIFOLD_SOLID_BREP", "BREP_WITH_VOIDS")), 1)).toBeUndefined();
     expect(splitAssembly(encode(assembly.slice(0, -10)), 1)).toBeUndefined();
   });
