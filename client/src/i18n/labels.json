@@ -509,6 +509,7 @@
   "原密码错误": ["Incorrect current password", "Contraseña actual incorrecta", "Mot de passe actuel incorrect", "Неверный текущий пароль", "現在のパスワードが違います", "Aktuelles Passwort falsch", "كلمة المرور الحالية غير صحيحة"],
   "重置码无效或已过期": ["Invalid or expired code", "Código no válido o caducado", "Code incorrect ou expiré", "Неверный или истёкший код", "コードが無効か期限切れです", "Code ungültig oder abgelaufen", "الرمز غير صالح أو منتهي الصلاحية"],
   "用户不存在": ["Account not found", "Cuenta no encontrada", "Compte introuvable", "Аккаунт не найден", "アカウントが見つかりません", "Konto nicht gefunden", "الحساب غير موجود"],
+  "关于我们": ["About us", "Quiénes somos", "Qui sommes-nous ?", "О нас", "私たちについて", "Über uns", "من نحن"],
   "发布日志": ["Release notes", "Notas de versión", "Notes de version", "История версий", "リリースノート", "Versionshinweise", "سجل الإصدارات"],
   "示例文件": ["Examples", "Exemplos", "Exemples", "Примеры", "例", "Beispiele", "مثال"],
   "模型结构": ["Model tree", "Árbol del modelo", "Arborescence du modèle", "Дерево модели", "モデルツリー", "Modellstruktur", "شجرة النموذج"],

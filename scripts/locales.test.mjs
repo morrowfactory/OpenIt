@@ -30,6 +30,22 @@ test('每条文案覆盖七种外语，日语以外不含汉字，变量与原�
   assert.deepEqual([...labels['发布日志']], [...releaseMessages['发布日志']]);
 });
 
+test('两个产品共用八语关于我们页面，保留三处官网链接和产品名', () => {
+  const stories = JSON.parse(read('client/src/i18n/about.json'));
+  assert.deepEqual(Object.keys(stories).sort(), ['ar', 'de', 'en', 'es', 'fr', 'ja', 'ru', 'zh']);
+  assert.deepEqual(labels['关于我们'], [...cargoMessages['关于我们']]);
+  assert.match(read('cargo/index.html'), /<footer[^>]*>[^]*?href="\/about"[^>]*>关于我们/);
+  assert.match(read('client/src/components/SiteChrome.tsx'), /"\/about"/);
+  for (const [code, story] of Object.entries(stories)) {
+    assert.deepEqual(Object.keys(story).sort(), Object.keys(stories.zh).sort());
+    for (const [key, text] of Object.entries(story)) {
+      assert.ok(text.trim(), code + '.' + key);
+      if (!['zh', 'ja'].includes(code)) assert.doesNotMatch(text, /\p{Script=Han}/u);
+      assert.deepEqual(text.match(/\{\w+\}/g), stories.zh[key].match(/\{\w+\}/g));
+    }
+  }
+});
+
 test('零件云图界面文案和新增加的中文翻译键必须收录', () => {
   const zh = read('client/src/i18n/index.tsx').split('const zh: Dictionary = {')[1].split('};')[0];
   const check = text => {

@@ -18,6 +18,7 @@ const Profile = lazy(() => import("./pages/Profile"));
 const ShareView = lazy(() => import("./pages/ShareView"));
 const PartsGallery = lazy(() => import("./pages/PartsGallery"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const About = lazy(() => import("./pages/About"));
 const HelpGuide = lazy(() => import("./pages/HelpGuide"));
 const AdminLogin = lazy(() => import("./pages/AdminLogin"));
 
@@ -40,6 +41,9 @@ function Router() {
       </Route>
       <Route path={"/parts"}>
         <Suspense fallback={<LazyFallback />}><PartsGallery /></Suspense>
+      </Route>
+      <Route path={"/about"}>
+        <Suspense fallback={<LazyFallback />}><About /></Suspense>
       </Route>
       <Route path={"/help"}>
         <Suspense fallback={<LazyFallback />}><HelpGuide /></Suspense>

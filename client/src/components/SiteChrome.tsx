@@ -52,7 +52,7 @@ export function SiteFooter() {
   const { t } = useI18n();
   return (
     <footer className="mt-12 border-t border-slate-200 bg-white py-6">
-      <div className="mx-auto flex max-w-7xl items-center justify-center gap-4 px-4">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-5 gap-y-3 px-4">
         <a
           href="https://openit.cc"
           target="_blank"
@@ -63,15 +63,18 @@ export function SiteFooter() {
           <ExternalLink className="h-3 w-3" />
         </a>
         <span className="text-xs text-slate-300">v1.4.0</span>
-        <a
-          href="/releases/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline"
-        >
-          {t("releases.link")}
-          <ExternalLink className="h-3 w-3" />
-        </a>
+        {["releases", "about"].map(page => (
+          <a
+            key={page}
+            href={page === "about" ? "/about" : "/releases/"}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline"
+          >
+            {t(page + ".link")}
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        ))}
       </div>
     </footer>
   );
