@@ -156,16 +156,20 @@ const plugins = [
   tailwindcss(),
   jsxLocPlugin(),
   vitePluginManusRuntime(),
-  vitePluginManusDebugCollector()
+  vitePluginManusDebugCollector(),
+  {
+    name: "occt-asset-version",
+    // The production server imports this config but never starts Vite.
+    config() {
+      const file = path.join(PROJECT_ROOT, "node_modules/occt-import-js/dist/occt-import-js.wasm");
+      const digest = createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+      return { define: { "import.meta.env.OCCT_SHA256": JSON.stringify(digest) } };
+    },
+  },
 ];
 
 export default defineConfig({
   plugins,
-  define: {
-    "import.meta.env.OCCT_SHA256": JSON.stringify(createHash("sha256")
-      .update(fs.readFileSync(path.join(PROJECT_ROOT, "node_modules/occt-import-js/dist/occt-import-js.wasm")))
-      .digest("hex")),
-  },
   resolve: {
     dedupe: ["three"],
     alias: {
