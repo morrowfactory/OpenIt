@@ -16,7 +16,9 @@
     "freeTitle": "为什么免费开放",
     "ai": "在 AI 的帮助下，{company}把日常工作中反复遇到的问题，做成了两款可视化工具。我们每天要和客户、供应商一起解决这些问题，相信许多同行也有同样的需要。",
     "invitation": "因此，我们把零件云图和装柜助手免费开放给公司同事、客户、供应商和全行业使用。希望大家少等一次截图，少做一轮重复计算，把更多时间留给产品和客户。",
-    "signature": "—— {company}团队"
+    "signature": "—— {company}团队",
+    "contributeTitle": "欢迎开发者参与贡献",
+    "contribute": "两个项目的源代码都已在 GitHub 上公开。欢迎通过 Issue 反馈问题、提出建议，也欢迎提交 Pull Request，帮助我们改进代码和文档。"
   },
   "en": {
     "title": "From a drawing to a full container",
@@ -35,7 +37,9 @@
     "freeTitle": "Why we make both tools free",
     "ai": "With the help of AI, we at {company} built two visual tools to solve problems we face every day with our customers and suppliers. We know many others in our industry face them too.",
     "invitation": "OpenIt and Open Cargo are free for our colleagues, customers, suppliers and everyone in the industry. We hope less time waiting for screenshots and repeating calculations means more time for products and customers.",
-    "signature": "— The {company} team"
+    "signature": "— The {company} team",
+    "contributeTitle": "Contribute on GitHub",
+    "contribute": "Both projects are public on GitHub. Open an issue to report a bug or suggest a feature, or submit a pull request to improve the code or documentation."
   },
   "es": {
     "title": "De un plano a un contenedor lleno",
@@ -54,7 +58,9 @@
     "freeTitle": "Por qué ofrecemos las dos herramientas gratis",
     "ai": "Con la ayuda de la inteligencia artificial, en {company} creamos dos herramientas visuales para resolver problemas que afrontamos a diario con clientes y proveedores. Creemos que muchas empresas del sector tienen las mismas necesidades.",
     "invitation": "Por eso ofrecemos OpenIt y Open Cargo de forma gratuita a nuestro equipo, a clientes y proveedores y a todo el sector. Esperamos que dedicar menos tiempo a esperar capturas y repetir cálculos deje más tiempo para los productos y los clientes.",
-    "signature": "— El equipo de {company}"
+    "signature": "— El equipo de {company}",
+    "contributeTitle": "Colabora en GitHub",
+    "contribute": "El código de ambos proyectos está disponible en GitHub. Abre un issue para informar de un error o sugerir mejoras, o envía una pull request para mejorar el código o la documentación."
   },
   "fr": {
     "title": "Du premier plan au chargement du conteneur",
@@ -73,7 +79,9 @@
     "freeTitle": "Pourquoi ces deux outils sont gratuits",
     "ai": "Avec l’aide de l’intelligence artificielle, nous avons conçu chez {company} deux outils visuels pour résoudre des problèmes que nous rencontrons chaque jour avec nos clients et nos fournisseurs. Nous pensons que beaucoup d’autres professionnels du secteur ont les mêmes besoins.",
     "invitation": "Nous mettons donc gratuitement OpenIt et Open Cargo à la disposition de nos collègues, de nos clients, de nos fournisseurs et de toute la profession. Nous espérons que le temps gagné sur les captures d’écran et les calculs répétitifs pourra être consacré aux produits et aux clients.",
-    "signature": "— L’équipe de {company}"
+    "signature": "— L’équipe de {company}",
+    "contributeTitle": "Contribuer sur GitHub",
+    "contribute": "Le code des deux projets est disponible sur GitHub. Ouvrez une issue pour signaler un problème ou proposer une idée, ou envoyez une pull request pour améliorer le code ou la documentation."
   },
   "ru": {
     "title": "От чертежа до полной загрузки контейнера",
@@ -92,7 +100,9 @@
     "freeTitle": "Почему оба инструмента бесплатны",
     "ai": "С помощью искусственного интеллекта мы в {company} создали два наглядных инструмента для задач, которые каждый день решаем вместе с заказчиками и поставщиками. Думаем, что многим коллегам по отрасли знакомы те же трудности.",
     "invitation": "Поэтому OpenIt и Open Cargo доступны бесплатно нашим сотрудникам, заказчикам, поставщикам и всем, кто работает в отрасли. Надеемся, что теперь на ожидание снимков экрана и повторные расчёты будет уходить меньше времени, а на работу над продуктами и общение с заказчиками останется больше.",
-    "signature": "— Команда {company}"
+    "signature": "— Команда {company}",
+    "contributeTitle": "Участвуйте в разработке на GitHub",
+    "contribute": "Исходный код обоих проектов доступен на GitHub. Сообщайте об ошибках и предлагайте идеи в Issues или отправляйте pull request с улучшениями кода и документации."
   },
   "ja": {
     "title": "一枚の図面から、コンテナ一本分の出荷まで",
@@ -111,7 +121,9 @@
     "freeTitle": "無料で公開する理由",
     "ai": "{company}では、日々お客様や仕入先と向き合う課題を解決するために、AIの力を借りて二つの可視化ツールを開発しました。同じような課題を抱える方は、業界内に多くいらっしゃると考えています。",
     "invitation": "そこで、社内のメンバーやお客様、仕入先をはじめ、業界のどなたにも OpenIt と Open Cargo を無料でご利用いただけるようにしました。画像が届くのを待つ時間や計算をやり直す手間が少しでも減り、製品やお客様に向き合う時間が増えれば幸いです。",
-    "signature": "— {company} チーム"
+    "signature": "— {company} チーム",
+    "contributeTitle": "開発へのご参加をお待ちしています",
+    "contribute": "両プロジェクトのソースコードを GitHub で公開しています。バグの報告や改善のご提案は Issue へ、コードやドキュメントの改善は Pull Request でお寄せください。"
   },
   "de": {
     "title": "Von der ersten Zeichnung bis zum vollen Container",
@@ -130,7 +142,9 @@
     "freeTitle": "Warum beide Werkzeuge kostenlos sind",
     "ai": "Mit Unterstützung von KI haben wir bei {company} zwei visuelle Werkzeuge für Aufgaben entwickelt, die wir täglich mit unseren Kunden und Lieferanten lösen. Wir gehen davon aus, dass viele in unserer Branche vor ähnlichen Herausforderungen stehen.",
     "invitation": "Deshalb stellen wir OpenIt und Open Cargo unserem Team, unseren Kunden und Lieferanten sowie der gesamten Branche kostenlos zur Verfügung. Wer seltener auf Screenshots warten und Berechnungen wiederholen muss, hat mehr Zeit für Produkte und Kunden.",
-    "signature": "— Das Team von {company}"
+    "signature": "— Das Team von {company}",
+    "contributeTitle": "Auf GitHub mitwirken",
+    "contribute": "Der Quellcode beider Projekte ist auf GitHub verfügbar. Melden Sie Fehler oder teilen Sie Ideen in einem Issue. Verbesserungen an Code und Dokumentation sind per Pull Request willkommen."
   },
   "ar": {
     "title": "من رسم هندسي إلى حاوية كاملة",
@@ -149,6 +163,8 @@
     "freeTitle": "لماذا نتيح الأداتين مجانًا؟",
     "ai": "بمساعدة الذكاء الاصطناعي، طوّرنا في {company} أداتين تعرضان المعلومات بصريًا لحل مشكلات نواجهها يوميًا مع عملائنا ومورّدينا. ونعتقد أن كثيرين في قطاعنا لديهم الاحتياجات نفسها.",
     "invitation": "لذلك نتيح OpenIt وOpen Cargo مجانًا لزملائنا وعملائنا ومورّدينا ولكل العاملين في القطاع. نأمل أن يقل الوقت الذي يقضونه في انتظار لقطات الشاشة وتكرار الحسابات، وأن يتبقى لهم وقت أطول لمنتجاتهم وعملائهم.",
-    "signature": "— فريق {company}"
+    "signature": "— فريق {company}",
+    "contributeTitle": "شارك في التطوير على GitHub",
+    "contribute": "الكود المصدري لكلا المشروعين متاح على GitHub. نرحب بالإبلاغ عن المشكلات واقتراح التحسينات عبر Issues، وبالمساهمة في تحسين الكود والتوثيق عبر طلبات السحب."
   }
 }
