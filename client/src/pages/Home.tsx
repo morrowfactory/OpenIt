@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { StorageQuota } from "@/components/StorageQuota";
 import { Progress } from "@/components/ui/progress";
+import ParseProgress, { type BatchProgress } from "@/components/ParseProgress";
 import {
   Ruler, Scissors, Expand, ZoomIn, ZoomOut, Crosshair,
   RotateCcw,
@@ -156,6 +157,7 @@ async function loadRemoteFile(
     pptFailed: string;
   },
   setters: {
+    parseSelected: typeof parseMeshFile;
     setFileName: (v: string) => void;
     setFileSize: (v: number) => void;
     setStatus: (v: FileStatus) => void;
@@ -268,12 +270,12 @@ async function loadRemoteFile(
       s.setStatus("ready");
     } else if (SUPPORTED_3D.includes(ext)) {
       s.setViewerMode("3d");
-      s.setStatus("parsing");
       const blob = await fetchPreviewBlob(previewUrl);
       s.setFileSize(blob.size);
+      s.setStatus("parsing");
       const file = new File([blob], name);
       s.setCurrentFileObj(file); // Store file obj so quality change can re-parse
-      const { data, parseTime: pt } = await parseMeshFile(file, quality);
+      const { data, parseTime: pt } = await s.parseSelected(file, quality);
       s.setMeshData(data);
       s.setParseTime(pt);
       s.setMeshCount(data.meshes.length);
@@ -319,6 +321,11 @@ async function loadRemoteFile(
       s.setErrorMsg(messages.unsupported);
     }
   } catch (err: any) {
+    if (err.name === "AbortError") {
+      s.setCurrentFileObj(null);
+      s.setStatus("idle");
+      return;
+    }
     s.setStatus("error");
     s.setErrorMsg(uiError(err.message) || messages.remoteFailed);
   }
@@ -484,7 +491,7 @@ export default function Home() {
   const [meshQuality, setMeshQuality] = useState<MeshQuality>("standard");
   const [isReparsing, setIsReparsing] = useState(false);
   const stepJob = useRef<AbortController | null>(null);
-  const [stepProgress, setStepProgress] = useState<{ label: string; preview: ParsedMeshData }>();
+  const [stepProgress, setStepProgress] = useState<BatchProgress & { preview: ParsedMeshData }>();
   useEffect(() => () => stepJob.current?.abort(), []);
 
   const parseSelected = useCallback(async (file: File, quality: MeshQuality) => {
@@ -495,7 +502,7 @@ export default function Home() {
     try {
       return await parseMeshFile(file, quality, {
         signal: job.signal,
-        onProgress: (current, total, preview) => setStepProgress({ label: current + " / " + total, preview }),
+        onProgress: (current, total, preview) => setStepProgress({ current, total, preview }),
       });
     } finally {
       stepJob.current = null;
@@ -586,7 +593,7 @@ export default function Home() {
         remoteFailed: t("home.remoteFailed"),
         pptFailed: t("home.pptFailed"),
       }, {
-        setFileName, setFileSize, setStatus, setViewerMode,
+        parseSelected, setFileName, setFileSize, setStatus, setViewerMode,
         setMeshData, setDxfFileUrl, setDwgFileBuffer,
         setImageUrl, setVideoUrl, setDocFile,
         setParseTime, setMeshCount, setVertexCount,
@@ -596,7 +603,7 @@ export default function Home() {
         setWordInfo, setExcelInfo,
       });
     }
-  }, [meshQuality, t]);
+  }, [meshQuality, parseSelected, t]);
 
   /**
    * Convert a data URL to a resized thumbnail base64 string.
@@ -734,6 +741,7 @@ export default function Home() {
   const recordUpload = trpc.fileUpload.record.useMutation();
 
   const handleFile = useCallback(async (file: File, sample = false, preview?: ParsedMeshData) => {
+    setPendingThumbFileId(null);
     const ext = getFileExtension(file.name);
 
     // Determine category for tracking
@@ -1244,7 +1252,7 @@ export default function Home() {
               ))}
             </div>
           )}
-          <Button disabled={status === "parsing"} onClick={triggerFileInput}><FolderOpen/>{t("home.pickFile")}</Button>
+          <Button disabled={status === "loading" || status === "parsing"} onClick={triggerFileInput}><FolderOpen/>{t("home.pickFile")}</Button>
         </div>}
         <div className="studio-layout">
           <div className="studio-stage">
@@ -1252,11 +1260,13 @@ export default function Home() {
               <div
                 ref={viewerContainerRef}
                 className={`relative bg-background ${
-                  isFullscreen
-                    ? "h-screen w-screen"
-                    : status === "ready" || stepProgress
-                      ? "h-[calc(100dvh-158px)] min-h-[500px] overflow-hidden"
-                      : ""
+                  stepProgress
+                    ? "studio-partial"
+                    : isFullscreen
+                      ? "h-screen w-screen"
+                      : status === "ready"
+                        ? "h-[calc(100dvh-158px)] min-h-[500px] overflow-hidden"
+                        : ""
                 }`}
               >
                 <Suspense fallback={<ViewerLoading />}>
@@ -1373,42 +1383,27 @@ export default function Home() {
                   </>
                 ) : stepProgress ? (
                   <>
-                    <ThreeViewer meshData={stepProgress.preview} />
-                    <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-center gap-2 rounded-xl border bg-background/95 p-2 shadow">
-                      <span role="status" className="text-sm">
-                        {ui("正在加载，当前仅显示部分零件")} · {stepProgress.label}
-                      </span>
-                      <Button variant="outline" onClick={() => stepJob.current?.abort()}>
-                        {t("common.cancel")}
-                      </Button>
+                    <Suspense fallback={<div />}>
+                      <ThreeViewer meshData={stepProgress.preview} className="min-h-0! min-w-0" />
+                    </Suspense>
+                    <div className="self-center bg-background px-4 py-3">
+                      <ParseProgress size={fileSize} batches={stepProgress}
+                        title={ui("正在加载，当前仅显示部分零件")}
+                        onCancel={() => stepJob.current?.abort()} />
                     </div>
                   </>
-                ) : status === "parsing" && viewerMode === "3d" ? (
-                  <div
-                    className="flex flex-col items-center justify-center bg-muted/30"
-                    style={{ minHeight: "500px" }}
-                  >
-                    <div className="relative mb-6">
-                      <div className="w-16 h-16 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
+                ) : status === "loading" || status === "parsing" ? (
+                  <div className="flex min-h-[calc(100dvh-158px)] items-center justify-center bg-muted/30 p-3">
+                    <div className="w-full min-w-0 max-w-lg rounded-xl border bg-background p-4 shadow-sm sm:p-8">
+                      <div className="mb-4 flex items-center gap-2">
+                        <FileBox size={20} className="shrink-0 text-primary" />
+                        <bdi className="truncate font-semibold">{fileName}</bdi>
+                        {fileSize > 0 && <bdi dir="ltr" className="ms-auto shrink-0 text-sm text-muted-foreground">{formatFileSize(fileSize)}</bdi>}
+                      </div>
+                      <ParseProgress size={fileSize}
+                        title={status === "loading" ? ui("正在下载文件...") : undefined}
+                        onCancel={stepJob.current ? () => stepJob.current?.abort() : undefined} />
                     </div>
-                    <h3 className="text-lg font-semibold text-foreground mb-2">
-                      {t("home.parsingFile")}
-                    </h3>
-                    <p className="max-w-full px-4 text-center text-muted-foreground text-sm break-all">
-                      {fileName} ({formatFileSize(fileSize)})
-                    </p>
-                    {["stp", "step"].includes(fileExt) && (
-                      <>
-                        <p role="status" className="text-muted-foreground text-xs mt-2 px-3 text-center">
-                          {t("home.stepWasmHint")}
-                        </p>
-                        {stepJob.current && (
-                          <Button variant="outline" className="mt-4" onClick={() => stepJob.current?.abort()}>
-                            {t("common.cancel")}
-                          </Button>
-                        )}
-                      </>
-                    )}
                   </div>
                 ) : viewerMode === "pdf" && docFile ? (
                   <PdfViewer
@@ -1456,12 +1451,14 @@ export default function Home() {
                   <VideoViewer
                     ref={videoViewerRef}
                     videoUrl={videoUrl}
+                    fileSize={fileSize}
                     fileName={fileName}
                     onVideoLoaded={handleVideoLoaded}
                   />
                 ) : viewerMode === "image" ? (
                   <ImageViewer
                     imageUrl={imageUrl}
+                    fileSize={fileSize}
                     fileName={fileName}
                     onImageLoaded={handleImageLoaded}
                   />
@@ -1473,7 +1470,7 @@ export default function Home() {
                     onParsed={handleDwgParsed}
                   />
                 ) : viewerMode === "2d-dxf" ? (
-                  <DxfViewerComponent fileUrl={dxfFileUrl} />
+                  <DxfViewerComponent fileUrl={dxfFileUrl} fileSize={fileSize} />
                 ) : (
                   <ThreeViewer ref={threeViewerRef} meshData={meshData}
                     selection={selection} hidden={hidden} exploded={tool === "explode"}
@@ -1924,7 +1921,7 @@ export default function Home() {
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    {t("home.uploadPrompt")}
+                    {fileSize ? formatFileSize(fileSize) : t("home.viewerLoading")}
                   </p>
                 )}
               </CardContent>

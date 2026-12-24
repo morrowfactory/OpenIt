@@ -34,6 +34,7 @@ import { ArchiveViewer } from "@/components/ArchiveViewer";
 import CsvViewer from "@/components/CsvViewer";
 import CodeViewer from "@/components/CodeViewer";
 import { parseFile, getFileExtension } from "@/lib/fileParser";
+import ParseProgress, { type BatchProgress } from "@/components/ParseProgress";
 
 const SUPPORTED_3D = ["stp", "step", "stl", "obj", "3mf", "igs", "iges"];
 const SUPPORTED_2D_DXF = ["dxf"];
@@ -78,6 +79,7 @@ export default function ShareView() {
   const [dwgFileBuffer, setDwgFileBuffer] = useState<ArrayBuffer | null>(null);
   const [viewerMode, setViewerMode] = useState<ViewerMode>(null);
   const [status, setStatus] = useState<FileStatus>("idle");
+  const [batches, setBatches] = useState<BatchProgress>();
   const [errorMsg, setErrorMsg] = useState("");
   const [meshCount, setMeshCount] = useState(0);
   const [vertexCount, setVertexCount] = useState(0);
@@ -130,10 +132,13 @@ export default function ShareView() {
   // Load file from S3 URL when shared file data is available
   useEffect(() => {
     if (!sharedFile?.s3Url || !fileExt) return;
+    const job = new AbortController();
+    const { signal } = job;
 
     const loadFile = async () => {
       try {
         setStatus("loading");
+        setBatches(undefined);
 
         const ext = fileExt;
 
@@ -199,11 +204,15 @@ export default function ShareView() {
           setStatus("ready");
         } else if (SUPPORTED_3D.includes(ext)) {
           setViewerMode("3d");
-          setStatus("parsing");
-          const resp = await fetch(sharedFile.s3Url);
+          const resp = await fetch(sharedFile.s3Url, { signal });
           const blob = await resp.blob();
+          if (signal.aborted) return;
+          setStatus("parsing");
           const file = new File([blob], sharedFile.fileName);
-          const { data, parseTime: pt } = await parseFile(file);
+          const { data, parseTime: pt } = await parseFile(file, "standard", {
+            signal, onProgress: (current, total) => setBatches({ current, total }),
+          });
+          if (signal.aborted) return;
           setMeshData(data);
           setParseTime(pt);
           setMeshCount(data.meshes.length);
@@ -216,12 +225,14 @@ export default function ShareView() {
           setErrorMsg(ui("不支持预览此文件格式"));
         }
       } catch (err: any) {
+        if (signal.aborted) return;
         setStatus("error");
         setErrorMsg(uiError(err.message) || ui("加载文件失败"));
       }
     };
 
     loadFile();
+    return () => job.abort();
   }, [sharedFile?.s3Url, fileExt]);
 
   if (isLoading) {
@@ -299,20 +310,10 @@ export default function ShareView() {
           <div className="space-y-4">
             <Card className={`overflow-hidden ${isFullscreen ? "!rounded-none" : ""}`}>
               <div ref={viewerContainerRef} className={`relative bg-background ${isFullscreen ? "h-screen w-screen" : status === "ready" ? "min-h-[400px] h-[60vh]" : "min-h-[300px]"} bg-muted/20`}>
-                {status === "loading" && (
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="text-center">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-3" />
-                      <p className="text-sm text-muted-foreground">{ui("正在加载文件...")}</p>
-                    </div>
-                  </div>
-                )}
-                {status === "parsing" && (
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="text-center">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-3" />
-                      <p className="text-sm text-muted-foreground">{ui("正在解析 3D 模型...")}</p>
-                    </div>
+                {(status === "loading" || status === "parsing") && (
+                  <div className="absolute inset-0 flex items-center p-5">
+                    <ParseProgress size={sharedFile.fileSize} batches={batches}
+                      title={status === "loading" ? ui("正在下载文件...") : ui("正在解析 3D 模型...")} />
                   </div>
                 )}
                 {status === "error" && (
@@ -338,13 +339,13 @@ export default function ShareView() {
                     ) : viewerMode === "code" && docFile ? (
                       <CodeViewer file={docFile} />
                     ) : viewerMode === "video" ? (
-                      <VideoViewer videoUrl={videoUrl} fileName={sharedFile.fileName} hideDownload onVideoLoaded={(info) => setVideoInfo(info)} />
+                      <VideoViewer videoUrl={videoUrl} fileSize={sharedFile.fileSize} fileName={sharedFile.fileName} hideDownload onVideoLoaded={(info) => setVideoInfo(info)} />
                     ) : viewerMode === "image" ? (
-                      <ImageViewer imageUrl={imageUrl} fileName={sharedFile.fileName} hideDownload onImageLoaded={(info) => setImageInfo(info)} />
+                      <ImageViewer imageUrl={imageUrl} fileSize={sharedFile.fileSize} fileName={sharedFile.fileName} hideDownload onImageLoaded={(info) => setImageInfo(info)} />
                     ) : viewerMode === "2d-dwg" ? (
                       <DwgViewerComponent fileBuffer={dwgFileBuffer} fileName={sharedFile.fileName} onParsed={(info) => setDwgInfo(info)} />
                     ) : viewerMode === "2d-dxf" ? (
-                      <DxfViewerComponent fileUrl={dxfFileUrl} />
+                      <DxfViewerComponent fileUrl={dxfFileUrl} fileSize={sharedFile.fileSize} />
                     ) : viewerMode === "3d" ? (
                       <ThreeViewer meshData={meshData} />
                     ) : null}

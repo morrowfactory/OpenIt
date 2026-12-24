@@ -145,6 +145,27 @@
   border: 0;
   margin: 0;
 }
+.studio-partial {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: calc(100dvh - 200px);
+  min-height: 328px;
+}
+.studio-partial:fullscreen {
+  height: 100dvh;
+  min-height: 0;
+}
+@media (min-width: 1024px) {
+  .studio-partial {
+    height: calc(100dvh - 158px);
+  }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .studio-partial {
+    grid-template: 1fr / minmax(0, 1fr) min(55%, 440px);
+    min-height: 180px;
+  }
+}
 .studio-work .studio-info {
   background: white;
   border-inline-end: 1px solid #d1dae7;

@@ -1,3 +1,4 @@
+import ParseProgress from "./ParseProgress";
 import { ui } from "@/i18n/ui";
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -32,11 +33,8 @@ export default function MarkdownViewer({ file, hideDownload }: MarkdownViewerPro
 
   if (loading) {
     return (
-      <div className="w-full h-full flex items-center justify-center" style={{ minHeight: "400px" }}>
-        <div className="text-center">
-          <div className="w-10 h-10 border-3 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-500">{ui("正在加载 Markdown 文件...")}</p>
-        </div>
+      <div className="flex h-full min-h-64 items-center bg-muted/30 p-5">
+        <ParseProgress size={file.size} title={ui("正在加载 Markdown 文件...")} />
       </div>
     );
   }

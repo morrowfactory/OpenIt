@@ -1,5 +1,6 @@
 /** Quality presets for STEP/IGES tessellation */
 export type MeshQuality = "fast" | "standard" | "high";
+export const LARGE_FILE_BYTES = 24 * 1024 * 1024;
 
 export const QUALITY_PRESETS: Record<
   MeshQuality,

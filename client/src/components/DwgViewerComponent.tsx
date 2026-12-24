@@ -7,6 +7,7 @@ import {
   useImperativeHandle,
 } from "react";
 import { preserveDwgIndent } from "@/lib/dwgTextLayout";
+import ParseProgress from "./ParseProgress";
 import {
   CAD_DATA_BASE_URL,
   CAD_OPEN_SOURCE_FONT_MAPPING,
@@ -232,17 +233,17 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
         setIsLoading(true);
         setError(null);
         setIsReady(false);
-        setProgress(ui("正在初始化 CAD 查看器..."));
+        setProgress("正在初始化 CAD 查看器...");
 
         try {
-          setProgress(ui("正在加载 CAD 引擎..."));
+          setProgress("正在加载 CAD 引擎...");
           const mod = await import("@mlightcad/cad-simple-viewer");
           cachedModule = mod;
           const { AcApDocManager, AcApSettingManager } = mod;
 
           if (cancelled) return;
 
-          setProgress(ui("正在初始化渲染引擎..."));
+          setProgress("正在初始化渲染引擎...");
 
           const currentContainer = containerRef.current!;
 
@@ -290,7 +291,7 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
 
           if (cancelled) return;
 
-          setProgress(ui("正在解析 DWG 文件..."));
+          setProgress("正在解析 DWG 文件...");
 
           const options = {
             minimumChunkSize: 1000,
@@ -410,13 +411,10 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
 
         {/* Loading overlay */}
         {isLoading && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm z-10">
-            <div className="relative mb-6">
-              <div className="w-16 h-16 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
-            </div>
-            <p className="text-sm font-medium text-foreground">{progress}</p>
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/95 p-5 z-10">
+            <ParseProgress size={fileBuffer?.byteLength} title={ui(progress)} />
             {fileName && (
-              <p className="text-xs text-muted-foreground mt-2 max-w-[300px] truncate">
+              <p className="text-xs text-muted-foreground mt-2 max-w-full truncate">
                 {fileName}
               </p>
             )}

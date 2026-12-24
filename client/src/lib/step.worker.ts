@@ -1,5 +1,5 @@
 import { getOcctInstance } from "./occt";
-import { QUALITY_PRESETS, type MeshQuality } from "./fileMetadata";
+import { LARGE_FILE_BYTES, QUALITY_PRESETS, type MeshQuality } from "./fileMetadata";
 import { splitAssembly } from "./stepAssembly";
 import type { ParsedMeshData } from "@/components/ThreeViewer";
 
@@ -24,7 +24,7 @@ worker.onmessage = async ({ data }) => {
       error = "无法解析 STEP 文件，请检查文件是否完整，或重新导出后再试。";
       const head = new TextDecoder().decode(bytes.subarray(0, 4096));
       if (!/^\s*ISO-10303-21\s*;/i.test(head.replace(/\/\*[\s\S]*?\*\//g, ""))) throw new Error(error);
-      if (bytes.length >= 24 * 1024 * 1024) {
+      if (bytes.length >= LARGE_FILE_BYTES) {
         error = "无法完整生成装配体，请尝试导出较小的子装配体。";
         const batches = splitAssembly(bytes)?.map(({ read, expected }, id) => ({ id, bytes: read(), expected }));
         if (batches) {

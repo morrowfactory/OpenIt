@@ -14,9 +14,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import ParseProgress from "./ParseProgress";
 
 interface VideoViewerProps {
   videoUrl: string | null;
+  fileSize?: number;
   fileName: string;
   hideDownload?: boolean;
   onVideoLoaded?: (info: {
@@ -117,7 +119,7 @@ function captureViaProxy(originalUrl: string, seekTime: number): Promise<string 
 }
 
 const VideoViewer = forwardRef<VideoViewerHandle, VideoViewerProps>(
-  ({ videoUrl, fileName, hideDownload, onVideoLoaded }, ref) => {
+  ({ videoUrl, fileName, fileSize, hideDownload, onVideoLoaded }, ref) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -331,9 +333,8 @@ const VideoViewer = forwardRef<VideoViewerHandle, VideoViewerProps>(
 
         {/* Loading indicator */}
         {!isLoaded && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <div className="w-12 h-12 rounded-full border-4 border-white/20 border-t-white animate-spin mb-4" />
-            <p className="text-white/80 text-sm">{ui("加载视频中...")}</p>
+          <div className="absolute inset-0 flex items-center bg-background/95 p-5 text-foreground">
+            <ParseProgress size={fileSize} title={ui("加载视频中...")} />
           </div>
         )}
 

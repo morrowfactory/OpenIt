@@ -1,3 +1,4 @@
+import ParseProgress from "./ParseProgress";
 import { ui, uiError } from "@/i18n/ui";
 import { useEffect, useState, useCallback } from "react";
 import * as XLSX from "xlsx";
@@ -110,13 +111,8 @@ export default function ExcelViewer({ file, hideDownload, onInfo }: ExcelViewerP
 
   if (loading) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-muted/30">
-        <div className="text-center">
-          <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground">
-            {ui("正在解析 Excel 文件...")}
-          </p>
-        </div>
+      <div className="flex h-full min-h-64 items-center bg-muted/30 p-5">
+        <ParseProgress size={file.size} title={ui("正在解析 Excel 文件...")} />
       </div>
     );
   }

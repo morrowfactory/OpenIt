@@ -2,9 +2,11 @@ import { ui } from "@/i18n/ui";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { ZoomIn, ZoomOut, RotateCw, Maximize, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import ParseProgress from "./ParseProgress";
 
 interface ImageViewerProps {
   imageUrl: string | null;
+  fileSize?: number;
   fileName?: string;
   hideDownload?: boolean;
   onImageLoaded?: (info: { width: number; height: number }) => void;
@@ -12,6 +14,7 @@ interface ImageViewerProps {
 
 export default function ImageViewer({
   imageUrl,
+  fileSize,
   fileName,
   hideDownload,
   onImageLoaded,
@@ -134,8 +137,8 @@ export default function ImageViewer({
           draggable={false}
         />
         {!imageLoaded && (
-          <div className="absolute inset-0 flex items-center justify-center bg-muted/30">
-            <div className="w-12 h-12 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
+          <div className="absolute inset-0 flex items-center bg-background/95 p-5">
+            <ParseProgress size={fileSize} title={ui("正在加载文件...")} />
           </div>
         )}
       </div>
