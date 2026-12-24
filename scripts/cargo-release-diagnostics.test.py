@@ -28,6 +28,16 @@ class FailedReleaseTest(unittest.TestCase):
         patched.start()
         self.addCleanup(patched.stop)
 
+    def test_probe(self):
+        stage = self.stage.parent / module['RESTORE']
+        probe = stage / '.exchange-probe-a'
+        probe.mkdir(parents=True)
+        (probe / 'value').write_bytes(b'a')
+        module['scan'](stage)
+        (probe / 'value').write_bytes(b'b')
+        with self.assertRaises(ValueError):
+            module['scan'](stage)
+
     def test_unknown(self):
         (self.stage / 'dist/.env').write_text('test')
         with self.assertRaises(ValueError):
