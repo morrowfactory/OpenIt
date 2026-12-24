@@ -25,21 +25,21 @@ export function SiteHeader({ title, icon, backHref = "/", backLabel, right }: Si
   const { t } = useI18n();
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link href={backHref}>
-            <Button variant="ghost" size="sm" className="gap-1 text-slate-600 hover:text-slate-950">
-              <ArrowLeft className="h-4 w-4" />
-              {backLabel || t("common.home")}
-            </Button>
-          </Link>
-          <div className="h-5 w-px bg-slate-200" />
+      <div className="mx-auto flex min-h-14 max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4">
+        <div className="flex min-w-0 max-w-full items-center gap-2 sm:gap-3">
+          <Button asChild variant="ghost" size="sm" className="gap-1 text-slate-600 hover:text-slate-950">
+            <Link href={backHref} aria-label={backLabel || t("common.home")}>
+              <ArrowLeft className="size-4 rtl:rotate-180" />
+              <span className="hidden sm:inline">{backLabel || t("common.home")}</span>
+            </Link>
+          </Button>
+          <div className="hidden h-5 w-px bg-slate-200 sm:block" />
           <div className="flex min-w-0 items-center gap-2">
-            {icon || <BrandMark />}
+            <span className="hidden sm:inline-flex">{icon || <BrandMark />}</span>
             <h1 className="truncate text-base font-semibold text-slate-950">{title}</h1>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="ms-auto flex max-w-full flex-wrap items-center gap-2">
           <LanguageSwitcher />
           {right}
         </div>
