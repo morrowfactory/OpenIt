@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { buildSync } from "esbuild";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadStepSample } from "../client/src/lib/stepSample";
@@ -7,6 +9,20 @@ const root = path.resolve(import.meta.dirname, "..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 describe("self-hosted CAD viewer assets", () => {
+  it("生产服务导入静态资源模块时不依赖构建目录下的引擎文件", () => {
+    const dir = mkdtempSync(path.join(root, ".viewer-test-"));
+    try {
+      const outfile = path.join(dir, "static.mjs");
+      buildSync({
+        entryPoints: [path.join(root, "server/_core/vite.ts")],
+        bundle: true, platform: "node", packages: "external", format: "esm", outfile,
+      });
+      execFileSync(process.execPath, [outfile], { timeout: 15000 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20000);
+
   it("does not use the retired CloudFront CAD asset host", () => {
     const sources = [
       read("client/src/lib/fileParser.ts"),
