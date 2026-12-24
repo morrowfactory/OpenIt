@@ -9,6 +9,9 @@ const context = { window: {} };
 for (const file of ['cargo/assets/messages.js', 'client/public/releases/messages.js']) {
   vm.runInNewContext(read(file), context);
 }
+for (const [, script] of read('cargo/releases/index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+  vm.runInNewContext(script, context);
+}
 const { cargoMessages, releaseMessages } = context.window;
 
 test('每条文案覆盖七种外语，日语以外不含汉字，变量与原文一致', () => {

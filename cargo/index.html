@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>装柜助手</title>
-<link rel="stylesheet" href="/cargo/assets/workbench.css?v=2">
-<link rel="stylesheet" href="/cargo/assets/product-list.css?v=2">
+<link rel="stylesheet" href="/cargo/assets/workbench.css?v=3">
+<link rel="stylesheet" href="/cargo/assets/product-list.css?v=3">
 <link rel="stylesheet" href="/cargo/assets/suite.css?v=3">
 <script src="/releases/language.js"></script>
-<script src="/cargo/assets/messages.js?v=2"></script>
-<script src="/cargo/assets/locale.js?v=2"></script>
+<script src="/cargo/assets/messages.js?v=3"></script>
+<script src="/cargo/assets/locale.js?v=3"></script>
 <script>
   function openLegacyCargoReleases() {
     if (location.hash === '#cargo-releases') location.replace('/cargo/releases/');
@@ -96,7 +96,7 @@
 <details class="full" id="advanced">
   <summary>高级设置</summary>
   <div class="dims">
-<div class="field"><label for="priorityGroupMode">优先组分隔策略</label><select id="priorityGroupMode"><option value="virtual-wall" selected>虚拟墙 · 严格前后分区</option><option value="no-cross-stacking">禁止跨组叠放</option><option value="allow-stacking">允许后组叠在前组上方</option></select></div>
+<div class="field full"><label for="priorityGroupMode">优先组分隔策略</label><select id="priorityGroupMode"><option value="virtual-wall" selected>虚拟墙 · 严格前后分区</option><option value="no-cross-stacking">禁止跨组叠放</option><option value="allow-stacking">允许后组叠在前组上方</option></select></div>
 <div class="field"><label for="simulationTimeLimit">模拟计算时限</label><select id="simulationTimeLimit"><option value="fast">快速 · 5 秒</option><option value="balanced" selected>平衡 · 30 秒</option><option value="deep">深度 · 2 分钟</option></select></div>
 <div class="sub full hidden" id="palletGoalHint"></div>
   </div>
@@ -111,8 +111,9 @@
     </div>
     <div class="field"><label for="palletThickness">空托盘高度（mm）</label><input id="palletThickness" type="number" value="144" min="1" max="2000"></div>
     <div class="field"><label for="palletGap">托盘间最小净距（mm）</label><input id="palletGap" type="number" value="50" min="50" max="10000"></div>
-    <div class="field"><label for="palletEmptyKg">托盘自重（kg）</label><input id="palletEmptyKg" type="number" min="0" max="100000" step="any" placeholder="未填写，未校验"></div>
-    <div class="field"><label for="palletMaxLoadKg">托盘额定载荷（kg）</label><input id="palletMaxLoadKg" type="number" min="1" max="100000" step="any" placeholder="未填写，未校验"></div>
+    <div class="field"><label for="palletEmptyKg">托盘自重（kg）</label><input id="palletEmptyKg" type="number" min="0" max="100000" step="any" placeholder="—"></div>
+    <div class="field"><label for="palletMaxLoadKg">托盘额定载荷（kg）</label><input id="palletMaxLoadKg" type="number" min="1" max="100000" step="any" placeholder="—"></div>
+    <div class="sub full">未填写的载荷参数不做校验。</div>
     <div class="field"><label for="palletPackingMode">托盘码放模式</label><select id="palletPackingMode"><option value="single-sku">每托仅限同款</option><option value="mixed-max" selected>允许同组多款混装</option></select></div>
     <div class="field"><label for="allowLooseCargo">尾数散箱</label><select id="allowLooseCargo"><option value="true" selected>允许不满层</option><option value="false">仅同款同向整层</option></select></div>
     <div class="field"><label for="palletEdgeMm">托盘每边留空（mm）</label><input id="palletEdgeMm" type="number" value="0" min="0" max="10000"></div>
@@ -120,16 +121,16 @@
     <div class="field"><label for="palletForkEntry">进叉方向</label><select id="palletForkEntry"><option value="both">长短边均可</option><option value="short">从短边进叉</option><option value="long">从长边进叉</option></select></div>
     <div class="field"><label for="palletConservative">现场保守模式</label><select id="palletConservative"><option value="false">关闭 · 按原设置</option><option value="true">开启 · 正放留边</option></select></div>
     <div class="field"><label for="palletAllowStack">整托叠放</label><select id="palletAllowStack"><option value="false">禁止叠托</option><option value="true">允许两层叠托</option></select></div>
-    <div class="field"><label for="palletMaxTopKg">整托顶部允许承重（kg）</label><input id="palletMaxTopKg" type="number" min="0" max="100000" step="any" placeholder="叠托必填，补装选填"></div>
+    <div class="field full"><label for="palletMaxTopKg">整托顶部允许承重（kg）</label><input id="palletMaxTopKg" type="number" min="0" max="100000" step="any" aria-describedby="topLoadHint"><small class="field-hint" id="topLoadHint">叠托必填，补装选填</small></div>
   </div>
   <div class="sub" id="palletHint" role="status"></div>
   </div>
 <details class="full" id="operationalFields"><summary>实际柜门、地板与重心限制（选填）</summary><div class="settings">
-<div class="field"><label for="doorWidthMm">柜门净宽（mm）</label><input id="doorWidthMm" type="number" value="" min="1" max="50000" placeholder="未填写，未校验"></div>
-<div class="field"><label for="doorHeightMm">柜门净高（mm）</label><input id="doorHeightMm" type="number" value="" min="1" max="50000" placeholder="未填写，未校验"></div>
-<div class="field"><label for="maxFloorLoadKgM2">地板承载限值（kg/m²）</label><input id="maxFloorLoadKgM2" type="number" value="" min="1" max="100000" placeholder="未填写，未校验"></div>
-<div class="field"><label for="maxLongitudinalOffsetMm">纵向重心偏移上限（mm）</label><input id="maxLongitudinalOffsetMm" type="number" value="" min="0" max="50000" placeholder="未填写，未校验"></div>
-<div class="field"><label for="maxLateralOffsetMm">横向重心偏移上限（mm）</label><input id="maxLateralOffsetMm" type="number" value="" min="0" max="50000" placeholder="未填写，未校验"></div><div class="sub full">限值取自实际柜体及运输要求。未填写的项目不做校验。地板载荷按底层外轮廓面积估算，未校核托盘脚、轮子的局部承载。</div></div></details>
+<div class="field"><label for="doorWidthMm">柜门净宽（mm）</label><input id="doorWidthMm" type="number" value="" min="1" max="50000" placeholder="—"></div>
+<div class="field"><label for="doorHeightMm">柜门净高（mm）</label><input id="doorHeightMm" type="number" value="" min="1" max="50000" placeholder="—"></div>
+<div class="field"><label for="maxFloorLoadKgM2">地板承载限值（kg/m²）</label><input id="maxFloorLoadKgM2" type="number" value="" min="1" max="100000" placeholder="—"></div>
+<div class="field"><label for="maxLongitudinalOffsetMm">纵向重心偏移上限（mm）</label><input id="maxLongitudinalOffsetMm" type="number" value="" min="0" max="50000" placeholder="—"></div>
+<div class="field"><label for="maxLateralOffsetMm">横向重心偏移上限（mm）</label><input id="maxLateralOffsetMm" type="number" value="" min="0" max="50000" placeholder="—"></div><div class="sub full">限值取自实际柜体及运输要求。未填写的项目不做校验。地板载荷按底层外轮廓面积估算，未校核托盘脚、轮子的局部承载。</div></div></details>
 <div class="notice"><strong>装载规则</strong> · <span id="packingHint">相邻散箱尽量靠紧，余隙受上方设置限制。</span>从柜头向柜门逐段由下到上装。装卸组 1 先装后卸。</div>
 </details>
       </div>
@@ -203,7 +204,7 @@
   <a href="/cargo/releases/" target="_blank" rel="noopener noreferrer">发布日志 <span aria-hidden="true">↗</span></a>
 </footer>
 <script src="/cargo/assets/index-D5jndoPs.js?v=workbench-1"></script>
-<script src="/cargo/assets/product-list.js?v=2"></script>
+<script src="/cargo/assets/product-list.js?v=3"></script>
 <script>
 const cargoEl=id=>document.getElementById(id);
 const cargoPanelLimits={left:344,right:552,splitter:14,defaultRatio:.32,breakpoint:941};
@@ -216,12 +217,18 @@ function canResizeCargoPanels(){return window.innerWidth>=cargoPanelLimits.break
 function setCargoPanelLeft(requestedLeft,{persist=true}={}){if(!workspace.classList.contains('is-resizable'))return;const totalWidth=workspace.clientWidth,left=clampCargoPanelLeft(totalWidth,requestedLeft),ratio=cargoPanelRatio(totalWidth,left),minimum=Math.round(cargoPanelLimits.left/totalWidth*100),maximum=Math.round((totalWidth-cargoPanelLimits.right-cargoPanelLimits.splitter)/totalWidth*100);workspace.style.setProperty('--cargo-left-pane',`${left}px`);workspaceSplitter.setAttribute('aria-valuemin',String(minimum));workspaceSplitter.setAttribute('aria-valuemax',String(maximum));workspaceSplitter.setAttribute('aria-valuenow',String(Math.round(ratio*100)));if(persist)saveCargoPanelRatio(ratio)}
 function refreshCargoPanelLayout(){const enabled=canResizeCargoPanels();workspace.classList.toggle('is-resizable',enabled);workspaceSplitter.tabIndex=enabled?0:-1;if(enabled)setCargoPanelLeft(workspace.clientWidth*readCargoPanelRatio(),{persist:false});else workspace.style.removeProperty('--cargo-left-pane')}
 function finishCargoPanelResize(event){if(!workspace.classList.contains('is-resizing'))return;workspace.classList.remove('is-resizing');document.body.classList.remove('is-resizing-panels');if(event?.pointerId!==undefined&&workspaceSplitter.hasPointerCapture(event.pointerId))workspaceSplitter.releasePointerCapture(event.pointerId)}
-workspaceSplitter.addEventListener('pointerdown',event=>{if(!workspace.classList.contains('is-resizable'))return;workspace.classList.add('is-resizing');document.body.classList.add('is-resizing-panels');workspaceSplitter.setPointerCapture(event.pointerId);setCargoPanelLeft(event.clientX-workspace.getBoundingClientRect().left);event.preventDefault()});
-window.addEventListener('pointermove',event=>{if(workspace.classList.contains('is-resizing'))setCargoPanelLeft(event.clientX-workspace.getBoundingClientRect().left)});
+function panelWidthAt(x){
+  const bounds=workspace.getBoundingClientRect();
+  return document.documentElement.dir==='rtl'?bounds.right-x:x-bounds.left;
+}
+workspaceSplitter.addEventListener('pointerdown',event=>{if(!workspace.classList.contains('is-resizable'))return;workspace.classList.add('is-resizing');document.body.classList.add('is-resizing-panels');workspaceSplitter.setPointerCapture(event.pointerId);setCargoPanelLeft(panelWidthAt(event.clientX));event.preventDefault()});
+window.addEventListener('pointermove',event=>{if(workspace.classList.contains('is-resizing'))setCargoPanelLeft(panelWidthAt(event.clientX))});
 window.addEventListener('pointerup',finishCargoPanelResize);window.addEventListener('pointercancel',finishCargoPanelResize);window.addEventListener('mouseup',finishCargoPanelResize);window.addEventListener('blur',finishCargoPanelResize);workspaceSplitter.addEventListener('lostpointercapture',finishCargoPanelResize);
 workspaceSplitter.addEventListener('dblclick',()=>setCargoPanelLeft(workspace.clientWidth*cargoPanelLimits.defaultRatio));
-workspaceSplitter.addEventListener('keydown',event=>{if(!workspace.classList.contains('is-resizable'))return;const current=parseFloat(getComputedStyle(workspace).getPropertyValue('--cargo-left-pane'))||workspace.clientWidth*cargoPanelLimits.defaultRatio;if(event.key==='ArrowLeft'||event.key==='ArrowRight'){setCargoPanelLeft(current+(event.key==='ArrowLeft'?-24:24));event.preventDefault()}else if(event.key==='Home'){setCargoPanelLeft(cargoPanelLimits.left);event.preventDefault()}else if(event.key==='End'){setCargoPanelLeft(workspace.clientWidth-cargoPanelLimits.right-cargoPanelLimits.splitter);event.preventDefault()}});
+workspaceSplitter.addEventListener('keydown',event=>{if(!workspace.classList.contains('is-resizable'))return;const current=parseFloat(getComputedStyle(workspace).getPropertyValue('--cargo-left-pane'))||workspace.clientWidth*cargoPanelLimits.defaultRatio;if(event.key==='ArrowLeft'||event.key==='ArrowRight'){setCargoPanelLeft(current+((event.key==='ArrowLeft')!==(document.documentElement.dir==='rtl')?-24:24));event.preventDefault()}else if(event.key==='Home'){setCargoPanelLeft(cargoPanelLimits.left);event.preventDefault()}else if(event.key==='End'){setCargoPanelLeft(workspace.clientWidth-cargoPanelLimits.right-cargoPanelLimits.splitter);event.preventDefault()}});
 new ResizeObserver(()=>requestAnimationFrame(refreshCargoPanelLayout)).observe(workspace);window.addEventListener('resize',refreshCargoPanelLayout);refreshCargoPanelLayout();
+const topbar=document.querySelector('.topbar');
+new ResizeObserver(()=>workspace.style.setProperty('--bar-height',topbar.offsetHeight+'px')).observe(topbar);
 const colors=['#3478d4','#19a17a','#e18b32','#8c65d3','#d95769','#3aa6b9'];let mode='loose';const defaultSafety={group:1,stackable:true,maxLayers:99,maxTopKg:null,canTopOff:true,canSupportTopOff:true};let products=[{name:'A款收纳箱',sku:'BX-1001',l:520,w:380,h:310,q:420,kg:8.5,rotate:true,side:true,color:colors[0],...defaultSafety},{name:'B款折叠椅',sku:'CH-2040',l:920,w:480,h:180,q:160,kg:6.2,rotate:true,side:true,color:colors[1],...defaultSafety},{name:'C款边柜',sku:'CB-3012',l:680,w:420,h:760,q:96,kg:22,rotate:true,side:false,color:colors[2],...defaultSafety}];
 const body=document.getElementById('productBody');
 const sampleNames = new Set(products.map(p => p.name));
@@ -336,7 +343,7 @@ function showPalletAlternatives(rows=[]){
     const row=document.createElement('div');
     row.className='pallet-alt dims';
     row.innerHTML=`
-      <div class="field"><div class="pallet-alt-head"><label for="${id}Preset">${name}</label>
+      <div class="field full"><div class="pallet-alt-head"><label for="${id}Preset">${name}</label>
         <button class="remove" type="button" aria-label="删除${name}">删除</button></div>
         <select id="${id}Preset"><option value="">自定义尺寸</option>
           <option value="1200x800">1200 × 800</option><option value="1200x1000">1200 × 1000</option>
@@ -557,7 +564,7 @@ function updateSearchModeHint(){
   const rules=[];
   if(conservative||stack.value==='true')rules.push(hint.textContent);
   if(tolerance>0)rules.push('箱长、宽、高各加 '+tolerance+' mm');
-  if(altList.children.length)rules.push('另有 '+altList.children.length+' 种附托');
+  if(altList.children.length)rules.push('附托规格数量：'+altList.children.length);
   cargoEl('activeRules').textContent=rules.join(' · ');
   cargoEl('activeRules').hidden=!rules.length;
 }
@@ -603,8 +610,8 @@ async function solve(){
     runStatus.textContent=result.search?.stopReason==='completed'?'':labels[result.search?.stopReason]||'';
     if(restoring)compareRestoredCargoAudit();
     else {
-      await persistCargoSnapshot({...snapshot,result:window.latestCargoAudit});
-      if(!cargoEl('shareStatus').querySelector('a'))showError(cargoEl('shareStatus').textContent);
+      const saveError=await persistCargoSnapshot({...snapshot,result:window.latestCargoAudit});
+      if(saveError)showError(saveError);
     }
     if(generation===cargoRunGeneration&&!restoring)cargoEl('cargoPreviewStack').scrollIntoView({block:'start'});
   }catch(error){
@@ -736,7 +743,7 @@ async function showComparisons(input,result){
   comparisonHost.hidden=false;
   comparisonHost.textContent='正在加载方案对比…';
   try{
-    const {renderComparisons}=await import('./solver/pallet-insights.js?v=workbench-1');
+    const {renderComparisons}=await import('./solver/pallet-insights.js?v=workbench-2');
     if(window.latestCargoResult!==result||clearComparisons)return;
     clearComparisons=renderComparisons(comparisonHost,input,result,cargoGoals.pallet,({goal,conservative,height,withoutTopOff,oneLayer})=>{
       if(window.latestCargoResult!==result||activeCargoRun)return;
@@ -810,7 +817,7 @@ async function showLoadingSteps(input,result){
   enableActions();
   if(!steps.length)return;
   const containers=[...new Set(steps.map(step=>step.containerIndex))];
-  stepPanel.innerHTML='<strong>装载步骤</strong> <select id="stepContainer" aria-label="选择装载步骤货柜">'+containers.map(ci=>'<option value="'+ci+'">柜 '+(ci+1)+'</option>').join('')+'</select> <button class="ghost" id="showFullPlan">显示完整方案</button><div id="stepDescription" style="margin:8px 0"></div><input id="stepRange" type="range" min="0" style="width:100%" aria-label="已装入步骤数"><div class="sub">按每柜步骤装入，卸货按逆序。托盘按整托移动；叉车、绑扎、转向空间仍需现场复核。</div>';
+  stepPanel.innerHTML='<strong>装载步骤</strong> <select id="stepContainer" aria-label="选择装载步骤货柜">'+containers.map(ci=>'<option value="'+ci+'">柜 '+(ci+1)+'</option>').join('')+'</select> <button class="ghost" id="showFullPlan">显示完整方案</button><div id="stepDescription" style="margin:8px 0"></div><input id="stepRange" type="range" min="0" aria-label="已装入步骤数"><div class="sub">按每柜步骤装入，卸货按逆序。托盘按整托移动；叉车、绑扎、转向空间仍需现场复核。</div>';
   const select=document.getElementById('stepContainer'),range=document.getElementById('stepRange'),description=document.getElementById('stepDescription');
   const play=document.createElement('button');
   play.id='playSteps';
@@ -886,7 +893,7 @@ async function showLoadingSteps(input,result){
   selectContainer();
   if(input.mode==='pallet'){
     try {
-      const {renderPalletGuide}=await import('./solver/pallet-guide.js?v=pallet-3');
+      const {renderPalletGuide}=await import('./solver/pallet-guide.js?v=pallet-4');
       if(window.latestCargoResult!==result)return;
       guideHost.hidden=false;
       selectGuide=renderPalletGuide(guideHost,input,result,(id,ci)=>{
@@ -1079,6 +1086,7 @@ async function persistCargoSnapshot(snapshot=cargoSnapshotFromForm()){
     showCargoSnapshotLink(url.href,result.id,result.resultHash);
   }catch(error){
     status.textContent=`测试网址生成失败：${error.message||'请稍后重试'}`;
+    return status.textContent;
   }
 }
 function applyCargoSnapshot(snapshot){

@@ -81,26 +81,31 @@ const css = `
 #palletComparisons{container-type:inline-size;font-size:13px;font-variant-numeric:tabular-nums}
 #palletComparisons .trial-head,#palletComparisons .trial-info{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:10px 14px}
 #palletComparisons h2{font-size:14px;margin:0}
-#palletComparisons .trial-head span{font-size:12px;color:var(--muted);margin-right:auto}
+#palletComparisons .trial-head span{font-size:12px;color:var(--muted);margin-inline-end:auto}
 #palletComparisons button{padding:7px 10px;font-size:12px}
-#palletComparisons .trial-cols{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,12%) 16% 18%;align-items:center;gap:4px;padding:10px 14px;text-align:right}
-#palletComparisons .trial-cols>:first-child{text-align:left}
+#palletComparisons .trial-cols{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,14%) 16% 20%;align-items:center;gap:8px;padding:10px 14px;text-align:end;overflow-wrap:anywhere}
+#palletComparisons .trial-cols>:first-child{text-align:start}
 #palletComparisons .trial-labels{font-size:12px;background:var(--bg);color:var(--muted);padding-block:6px}
 #palletComparisons details{border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 #palletComparisons details:first-child{background:var(--blue2)}
 #palletComparisons summary{cursor:pointer;list-style:none}
 #palletComparisons summary::-webkit-details-marker{display:none}
 #palletComparisons summary:hover{color:var(--blue)}
-#palletComparisons summary b{font-weight:600;position:relative;padding-left:15px}
-#palletComparisons summary b:before{content:'›';position:absolute;left:0;top:0;line-height:1;color:var(--muted);font-size:17px}
+#palletComparisons summary b{font-weight:600;position:relative;padding-inline-start:15px}
+#palletComparisons summary b:before{content:'›';position:absolute;inset-inline-start:0;top:0;line-height:1;color:var(--muted);font-size:17px}
 #palletComparisons details[open] summary b:before{transform:rotate(90deg)}
 #palletComparisons summary small{display:block;font-size:12px;font-weight:400;color:var(--amber)}
 #palletComparisons .trial-info,#palletComparisons .trial-note{font-size:12px;line-height:1.6;color:var(--muted)}
 #palletComparisons .trial-info{padding-top:0}
 #palletComparisons .trial-info>div{flex:1 1 210px}
 #palletComparisons .trial-note{padding:9px 14px}
-@container(max-width:440px){
-  #palletComparisons .trial-cols{padding-inline:8px;grid-template-columns:minmax(0,1fr) 14% 14% 18% 18%;font-size:12px}
+#palletComparisons .trial-cols small.trial-key{display:none}
+@container(max-width:680px){
+  #palletComparisons .trial-labels{display:none}
+  #palletComparisons summary.trial-cols{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;text-align:start;gap:8px 16px}
+  #palletComparisons summary b{grid-column:1/-1;font-size:14px}
+  #palletComparisons .trial-cols small.trial-key{display:block;color:var(--muted);margin-bottom:2px}
+  #palletComparisons summary span{font-size:14px;font-weight:600;color:var(--text)}
   #palletComparisons button{min-height:40px}
 }`;
 
@@ -122,9 +127,10 @@ export function renderComparisons(host, input, result, labels, apply) {
   const ordered = input.products.reduce((sum, product) => sum + product.q, 0);
   const top = input.pallet.topOff;
   host.hidden = false;
+  const headings = ['已装', '剩余', '利用率', '柜 / 托'];
   host.innerHTML = `<style>${css}</style><div class="trial-head"><h2>托盘方案对比</h2>
     <span role="status">正在逐项试算…</span><button class="ghost" type="button">停止试算</button></div>
-    <div class="trial-cols trial-labels"><span>方案</span><span>已装</span><span>剩余</span><span>利用率</span><span>柜 / 托</span></div>
+    <div class="trial-cols trial-labels"><span>方案</span>${headings.map(h => '<span>' + h + '</span>').join('')}</div>
     <div class="trial-rows"></div>
     <div class="trial-note">按原箱体积计算。展开查看各款数量、门口余长或采用方案重算。试算仅供比较，实际柜门、进叉空间和承重须复核。</div>`;
   const rows = host.querySelector('.trial-rows');
@@ -150,9 +156,16 @@ export function renderComparisons(host, input, result, labels, apply) {
     name.textContent = title;
     label.append(name);
     const utilization = (row.ratio * 100).toFixed(1) + '%';
-    for (const value of [row.count, ordered - row.count, utilization, row.used + ' / ' + row.pallets]) {
+    const values = [row.count, ordered - row.count, utilization, row.used + ' / ' + row.pallets];
+    for (const [index, value] of values.entries()) {
       const cell = document.createElement('span');
-      cell.textContent = value;
+      const key = document.createElement('small');
+      key.className = 'trial-key';
+      key.textContent = headings[index];
+      const number = document.createElement('bdi');
+      number.dir = 'ltr';
+      number.textContent = value;
+      cell.append(key, number);
       label.append(cell);
     }
     detail.append(label);

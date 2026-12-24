@@ -25,7 +25,7 @@ function renderProductList(body, products, openIndex = -1) {
           ${number('kg', '单箱重量 kg', 'min="0.001" step="0.1"')}
           ${number('group', '装卸组', 'min="1" max="99"')}
           ${number('maxLayers', '最大层数', 'min="1" max="99"')}
-          ${number('maxTopKg', '箱顶允许承重 kg', 'min="0" max="100000" step="0.1" placeholder="未填写"')}
+          ${number('maxTopKg', '箱顶允许承重 kg', 'min="0" max="100000" step="0.1" placeholder="—"')}
         </div>
         <div class="product-options">
           ${option('rotate', '水平旋转')}${option('side', '侧装')}${option('stackable', '堆叠')}
