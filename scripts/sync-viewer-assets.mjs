@@ -11,10 +11,11 @@ const assetVersion = "v1";
 const vendorRoot = path.join(root, "client/public/assets/vendor");
 const output = path.join(vendorRoot, assetVersion);
 // /assets is immutable. Bump with DWG_WORKER_URL when the worker or WASM changes.
-const dwgDir = "dwg/1";
+const dwgDir = "dwg/2";
+const dwgWasm = "node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.wasm";
 const assets = [
   [
-    "node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.wasm",
+    dwgWasm,
     `${dwgDir}/libredwg-web.wasm`,
     "GPL-3.0",
     "@mlightcad/libredwg-web@0.10.0",
@@ -77,6 +78,9 @@ await build({
   outfile: path.join(output, dwgDir, "geometry-worker.js"),
   bundle: true, format: "esm", platform: "browser", target: "es2022",
   external: ["node:module"], minify: true,
+  define: {
+    DWG_WASM_SHA256: JSON.stringify(createHash("sha256").update(await readFile(path.join(root, dwgWasm))).digest("hex")),
+  },
   banner: { js: "/*! OpenIt DWG worker | LibreDWG GPL-3.0 | MLightCAD and Three.js MIT | See ./LICENSES/NOTICE.txt for licenses and source. */" },
 });
 const dwgLicenses = path.join(output, dwgDir, "LICENSES");
@@ -113,7 +117,7 @@ for (const [sourceName, targetName, license, packageName] of assets) {
   await mkdir(path.dirname(target), { recursive: true });
   await copyFile(source, target);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
-  if (packageName === "occt-import-js") {
+  if (packageName === "occt-import-js" || sourceName === dwgWasm) {
     const compressed = gzipSync(bytes, { level: 9 });
     const name = targetName + "." + sha256.slice(0, 16) + ".gz";
     await writeFile(path.join(output, name), compressed);

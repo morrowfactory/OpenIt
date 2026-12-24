@@ -304,7 +304,7 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
             unpatchGetContext = null;
           }
 
-          setProgress("正在解析 DWG 文件...");
+          setProgress("正在加载 DWG 引擎...");
 
           const reportProgress = (
             value: number | undefined,

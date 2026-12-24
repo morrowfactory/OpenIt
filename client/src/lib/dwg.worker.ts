@@ -1,11 +1,17 @@
-import { Dwg_File_Type, LibreDwg } from "@mlightcad/libredwg-web";
+import { createModule, Dwg_File_Type, LibreDwg } from "@mlightcad/libredwg-web";
 import { extractDwgGeometry, retainDrawing } from "./dwgGeometry";
+import { loadWasmBinary } from "./wasmBinary";
+
+declare const DWG_WASM_SHA256: string;
 
 self.onmessage = async ({
   data: { id, input },
 }: MessageEvent<{ id: string; input: ArrayBuffer }>) => {
   try {
-    const lib = await LibreDwg.create();
+    const url = new URL("./libredwg-web.wasm", import.meta.url);
+    const wasmBinary = await loadWasmBinary(url.href, DWG_WASM_SHA256);
+    const lib = LibreDwg.createByWasmInstance(await createModule({ wasmBinary }));
+    self.postMessage({ id, ready: true });
     const ptr = lib.dwg_read_data(input, Dwg_File_Type.DWG);
     if (!ptr) throw Error("Failed to read DWG");
     const { database: model, stats: data } = lib.convertEx(ptr);
