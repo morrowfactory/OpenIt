@@ -1,3 +1,5 @@
+import { useI18n } from "@/i18n";
+import { ui, uiError } from "@/i18n/ui";
 import { useState, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
@@ -25,6 +27,7 @@ import { toast } from "sonner";
 import AdminNav from "@/components/AdminNav";
 
 export default function AdminUsers() {
+  useI18n();
   const { user: oauthUser } = useAuth();
   const { emailUser, isAdmin: isEmailAdmin, logout } = useEmailAuth();
   const [, navigate] = useLocation();
@@ -52,27 +55,27 @@ export default function AdminUsers() {
   });
 
   const approveMutation = trpc.adminUsers.approve.useMutation({
-    onSuccess: () => { toast.success("用户已通过审核"); refetch(); },
-    onError: (err) => toast.error(err.message),
+    onSuccess: () => { toast.success(ui("用户已通过审核")); refetch(); },
+    onError: (err) => toast.error(uiError(err.message)),
   });
   const rejectMutation = trpc.adminUsers.reject.useMutation({
-    onSuccess: () => { toast.success("用户已被拒绝"); refetch(); },
-    onError: (err) => toast.error(err.message),
+    onSuccess: () => { toast.success(ui("用户已被拒绝")); refetch(); },
+    onError: (err) => toast.error(uiError(err.message)),
   });
   const deleteMutation = trpc.adminUsers.delete.useMutation({
-    onSuccess: () => { toast.success("用户已删除"); refetch(); },
-    onError: (err) => toast.error(err.message),
+    onSuccess: () => { toast.success(ui("用户已删除")); refetch(); },
+    onError: (err) => toast.error(uiError(err.message)),
   });
   const updateRoleMutation = trpc.adminUsers.updateRole.useMutation({
-    onSuccess: () => { toast.success("角色已更新"); refetch(); },
-    onError: (err) => toast.error(err.message),
+    onSuccess: () => { toast.success(ui("角色已更新")); refetch(); },
+    onError: (err) => toast.error(uiError(err.message)),
   });
   const generateResetCodeMutation = trpc.adminUsers.generateResetCode.useMutation({
     onSuccess: (data) => {
       setResetCodeResult(data);
-      toast.success(`重置码已生成: ${data.resetCode}`);
+      toast.success(`${ui("重置码已生成: ")}${data.resetCode}`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(uiError(err.message)),
   });
   const { data: resetRequests } = trpc.adminUsers.pendingResetRequests.useQuery(undefined, {
     enabled: isAdmin,
@@ -86,9 +89,9 @@ export default function AdminUsers() {
       await navigator.clipboard.writeText(code);
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 2000);
-      toast.success("重置码已复制");
+      toast.success(ui("重置码已复制"));
     } catch {
-      toast.error("复制失败");
+      toast.error(ui("复制失败"));
     }
   };
 
@@ -98,10 +101,10 @@ export default function AdminUsers() {
         <Card className="max-w-md">
           <CardContent className="pt-6 text-center">
             <Shield className="w-12 h-12 text-slate-400 mx-auto mb-4" />
-            <h2 className="text-lg font-semibold text-slate-700">无权访问</h2>
-            <p className="text-sm text-slate-500 mt-2">此页面仅管理员可访问</p>
+            <h2 className="text-lg font-semibold text-slate-700">{ui("无权访问")}</h2>
+            <p className="text-sm text-slate-500 mt-2">{ui("此页面仅管理员可访问")}</p>
             <Link href="/">
-              <Button className="mt-4" variant="outline">返回首页</Button>
+              <Button className="mt-4" variant="outline">{ui("返回首页")}</Button>
             </Link>
           </CardContent>
         </Card>
@@ -114,11 +117,11 @@ export default function AdminUsers() {
   const statusBadge = (status: string) => {
     switch (status) {
       case "pending":
-        return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">待审核</Badge>;
+        return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">{ui("待审核")}</Badge>;
       case "approved":
-        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">已通过</Badge>;
+        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">{ui("已通过")}</Badge>;
       case "rejected":
-        return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">已拒绝</Badge>;
+        return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">{ui("已拒绝")}</Badge>;
       default:
         return <Badge variant="outline">{status}</Badge>;
     }
@@ -126,9 +129,9 @@ export default function AdminUsers() {
 
   const roleBadge = (role: string) => {
     if (role === "admin") {
-      return <Badge className="bg-purple-100 text-purple-700 border-purple-200">管理员</Badge>;
+      return <Badge className="bg-purple-100 text-purple-700 border-purple-200">{ui("管理员")}</Badge>;
     }
-    return <Badge variant="outline" className="text-slate-500">普通用户</Badge>;
+    return <Badge variant="outline" className="text-slate-500">{ui("普通用户")}</Badge>;
   };
 
   const handleSearch = () => {
@@ -152,7 +155,7 @@ export default function AdminUsers() {
                   </div>
                   <div>
                     <p className="text-2xl font-bold text-slate-800">{stats.total}</p>
-                    <p className="text-xs text-slate-500">总用户</p>
+                    <p className="text-xs text-slate-500">{ui("总用户")}</p>
                   </div>
                 </div>
               </CardContent>
@@ -165,7 +168,7 @@ export default function AdminUsers() {
                   </div>
                   <div>
                     <p className="text-2xl font-bold text-yellow-600">{stats.pending}</p>
-                    <p className="text-xs text-slate-500">待审核</p>
+                    <p className="text-xs text-slate-500">{ui("待审核")}</p>
                   </div>
                 </div>
               </CardContent>
@@ -178,7 +181,7 @@ export default function AdminUsers() {
                   </div>
                   <div>
                     <p className="text-2xl font-bold text-green-600">{stats.approved}</p>
-                    <p className="text-xs text-slate-500">已通过</p>
+                    <p className="text-xs text-slate-500">{ui("已通过")}</p>
                   </div>
                 </div>
               </CardContent>
@@ -191,7 +194,7 @@ export default function AdminUsers() {
                   </div>
                   <div>
                     <p className="text-2xl font-bold text-red-600">{stats.rejected}</p>
-                    <p className="text-xs text-slate-500">已拒绝</p>
+                    <p className="text-xs text-slate-500">{ui("已拒绝")}</p>
                   </div>
                 </div>
               </CardContent>
@@ -205,7 +208,7 @@ export default function AdminUsers() {
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="flex-1 flex gap-2">
                 <Input
-                  placeholder="搜索邮箱或昵称..."
+                  placeholder={ui("搜索邮箱或昵称...")}
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSearch()}
@@ -217,13 +220,13 @@ export default function AdminUsers() {
               </div>
               <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
                 <SelectTrigger className="w-full sm:w-[140px]">
-                  <SelectValue placeholder="状态筛选" />
+                  <SelectValue placeholder={ui("状态筛选")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">全部状态</SelectItem>
-                  <SelectItem value="pending">待审核</SelectItem>
-                  <SelectItem value="approved">已通过</SelectItem>
-                  <SelectItem value="rejected">已拒绝</SelectItem>
+                  <SelectItem value="all">{ui("全部状态")}</SelectItem>
+                  <SelectItem value="pending">{ui("待审核")}</SelectItem>
+                  <SelectItem value="approved">{ui("已通过")}</SelectItem>
+                  <SelectItem value="rejected">{ui("已拒绝")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -238,10 +241,10 @@ export default function AdminUsers() {
                 <div className="space-y-1">
                   <p className="font-medium text-blue-800 flex items-center gap-2">
                     <KeyRound className="w-4 h-4" />
-                    密码重置码已生成
+                    {ui("密码重置码已生成")}
                   </p>
                   <p className="text-sm text-blue-700">
-                    用户: {resetCodeResult.nickname} ({resetCodeResult.email})
+                    {ui("用户:")} {resetCodeResult.nickname} ({resetCodeResult.email})
                   </p>
                   <div className="flex items-center gap-2 mt-2">
                     <span className="font-mono text-2xl font-bold tracking-widest text-blue-900">
@@ -256,7 +259,7 @@ export default function AdminUsers() {
                       {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     </Button>
                   </div>
-                  <p className="text-xs text-blue-600 mt-1">有效期 24 小时，请尽快将重置码告知用户</p>
+                  <p className="text-xs text-blue-600 mt-1">{ui("有效期 24 小时，请尽快将重置码告知用户")}</p>
                 </div>
                 <Button
                   size="sm"
@@ -264,7 +267,7 @@ export default function AdminUsers() {
                   className="text-blue-600 hover:bg-blue-100"
                   onClick={() => setResetCodeResult(null)}
                 >
-                  关闭
+                  {ui("关闭")}
                 </Button>
               </div>
             </CardContent>
@@ -277,7 +280,7 @@ export default function AdminUsers() {
             <CardHeader className="pb-2">
               <CardTitle className="text-base text-yellow-800 flex items-center gap-2">
                 <Clock className="w-4 h-4" />
-                待处理的密码重置请求 ({resetRequests.length})
+                {ui("待处理的密码重置请求 (")}{resetRequests.length})
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
@@ -286,7 +289,7 @@ export default function AdminUsers() {
                   <div>
                     <p className="text-sm font-medium text-slate-700">{req.email}</p>
                     <p className="text-xs text-slate-500">
-                      请求时间: {new Date(req.createdAt).toLocaleString("zh-CN")}
+                      {ui("请求时间:")} {new Date(req.createdAt).toLocaleString(document.documentElement.lang)}
                     </p>
                   </div>
                   {req.userId && (
@@ -298,7 +301,7 @@ export default function AdminUsers() {
                       disabled={generateResetCodeMutation.isPending}
                     >
                       <KeyRound className="w-3.5 h-3.5 mr-1" />
-                      生成重置码
+                      {ui("生成重置码")}
                     </Button>
                   )}
                 </div>
@@ -310,8 +313,8 @@ export default function AdminUsers() {
         {/* Users Table */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">用户列表</CardTitle>
-            <CardDescription>共 {usersData?.total || 0} 个用户</CardDescription>
+            <CardTitle className="text-base">{ui("用户列表")}</CardTitle>
+            <CardDescription>{ui("共")} {usersData?.total || 0} {ui("个用户")}</CardDescription>
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -321,7 +324,7 @@ export default function AdminUsers() {
             ) : !usersData?.records.length ? (
               <div className="text-center py-12 text-slate-400">
                 <Users className="w-10 h-10 mx-auto mb-3 opacity-50" />
-                <p>暂无用户数据</p>
+                <p>{ui("暂无用户数据")}</p>
               </div>
             ) : (
               <>
@@ -330,13 +333,13 @@ export default function AdminUsers() {
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-[50px]">ID</TableHead>
-                        <TableHead>昵称</TableHead>
-                        <TableHead>邮箱</TableHead>
-                        <TableHead>状态</TableHead>
-                        <TableHead>角色</TableHead>
-                        <TableHead>文件数</TableHead>
-                        <TableHead>注册时间</TableHead>
-                        <TableHead className="text-right">操作</TableHead>
+                        <TableHead>{ui("昵称")}</TableHead>
+                        <TableHead>{ui("邮箱")}</TableHead>
+                        <TableHead>{ui("状态")}</TableHead>
+                        <TableHead>{ui("角色")}</TableHead>
+                        <TableHead>{ui("文件数")}</TableHead>
+                        <TableHead>{ui("注册时间")}</TableHead>
+                        <TableHead className="text-right">{ui("操作")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -349,7 +352,7 @@ export default function AdminUsers() {
                           <TableCell>{roleBadge(user.role)}</TableCell>
                           <TableCell className="text-sm text-slate-600">{user.fileCount}</TableCell>
                           <TableCell className="text-sm text-slate-500">
-                            {new Date(user.createdAt).toLocaleDateString("zh-CN")}
+                            {new Date(user.createdAt).toLocaleDateString(document.documentElement.lang)}
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1">
@@ -363,7 +366,7 @@ export default function AdminUsers() {
                                     disabled={approveMutation.isPending}
                                   >
                                     <CheckCircle className="w-3.5 h-3.5 mr-1" />
-                                    通过
+                                    {ui("通过")}
                                   </Button>
                                   <Button
                                     size="sm"
@@ -373,7 +376,7 @@ export default function AdminUsers() {
                                     disabled={rejectMutation.isPending}
                                   >
                                     <XCircle className="w-3.5 h-3.5 mr-1" />
-                                    拒绝
+                                    {ui("拒绝")}
                                   </Button>
                                 </>
                               )}
@@ -386,7 +389,7 @@ export default function AdminUsers() {
                                   disabled={approveMutation.isPending}
                                 >
                                   <CheckCircle className="w-3.5 h-3.5 mr-1" />
-                                  通过
+                                  {ui("通过")}
                                 </Button>
                               )}
                               {user.status === "approved" && user.role !== "admin" && (
@@ -398,7 +401,7 @@ export default function AdminUsers() {
                                   disabled={updateRoleMutation.isPending}
                                 >
                                   <Shield className="w-3.5 h-3.5 mr-1" />
-                                  设为管理员
+                                  {ui("设为管理员")}
                                 </Button>
                               )}
                               {user.role === "admin" && (
@@ -409,7 +412,7 @@ export default function AdminUsers() {
                                   onClick={() => updateRoleMutation.mutate({ userId: user.id, role: "user" })}
                                   disabled={updateRoleMutation.isPending}
                                 >
-                                  取消管理员
+                                  {ui("取消管理员")}
                                 </Button>
                               )}
                               <Button
@@ -418,10 +421,10 @@ export default function AdminUsers() {
                                 className="h-7 px-2 text-blue-600 hover:bg-blue-50 border-blue-200"
                                 onClick={() => generateResetCodeMutation.mutate({ userId: user.id })}
                                 disabled={generateResetCodeMutation.isPending}
-                                title="生成密码重置码"
+                                title={ui("生成密码重置码")}
                               >
                                 <KeyRound className="w-3.5 h-3.5 mr-1" />
-                                重置码
+                                {ui("重置码")}
                               </Button>
                               <AlertDialog>
                                 <AlertDialogTrigger asChild>
@@ -435,18 +438,18 @@ export default function AdminUsers() {
                                 </AlertDialogTrigger>
                                 <AlertDialogContent>
                                   <AlertDialogHeader>
-                                    <AlertDialogTitle>确认删除用户</AlertDialogTitle>
+                                    <AlertDialogTitle>{ui("确认删除用户")}</AlertDialogTitle>
                                     <AlertDialogDescription>
-                                      确定要删除用户 <strong>{user.nickname}</strong>（{user.email}）吗？此操作不可撤销。
+                                      {ui("确定要删除用户")} <strong>{user.nickname}</strong>（{user.email}{ui("）吗？此操作不可撤销。")}
                                     </AlertDialogDescription>
                                   </AlertDialogHeader>
                                   <AlertDialogFooter>
-                                    <AlertDialogCancel>取消</AlertDialogCancel>
+                                    <AlertDialogCancel>{ui("取消")}</AlertDialogCancel>
                                     <AlertDialogAction
                                       className="bg-red-600 hover:bg-red-700"
                                       onClick={() => deleteMutation.mutate({ userId: user.id })}
                                     >
-                                      删除
+                                      {ui("删除")}
                                     </AlertDialogAction>
                                   </AlertDialogFooter>
                                 </AlertDialogContent>
@@ -463,7 +466,7 @@ export default function AdminUsers() {
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between mt-4 pt-4 border-t">
                     <p className="text-sm text-slate-500">
-                      第 {page} / {totalPages} 页
+                      {ui("第")} {page} / {totalPages} {ui("页")}
                     </p>
                     <div className="flex gap-1">
                       <Button

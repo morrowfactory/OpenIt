@@ -1,3 +1,5 @@
+import { useI18n } from "@/i18n";
+import { ui } from "@/i18n/ui";
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -19,14 +21,14 @@ import { Link, useLocation } from "wouter";
 import { useEmailAuth } from "@/hooks/useEmailAuth";
 import AdminNav from "@/components/AdminNav";
 
-const CATEGORY_LABELS: Record<string, string> = {
-  "3d": "3D 模型",
-  cad: "CAD 图纸",
-  image: "图片",
-  video: "视频",
-  document: "文档",
-  unknown: "未知格式",
-};
+const CATEGORY_LABELS = (): Record<string, string> => ({
+  "3d": ui("3D 模型"),
+  cad: ui("CAD 图纸"),
+  image: ui("图片"),
+  video: ui("视频"),
+  document: ui("文档"),
+  unknown: ui("未知格式"),
+});
 
 const CATEGORY_COLORS: Record<string, string> = {
   "3d": "bg-blue-500",
@@ -45,7 +47,7 @@ function formatFileSize(bytes: number) {
 
 function formatDate(date: Date | string) {
   const d = new Date(date);
-  return d.toLocaleString("zh-CN", {
+  return d.toLocaleString(document.documentElement.lang, {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -56,6 +58,7 @@ function formatDate(date: Date | string) {
 }
 
 export default function AdminStats() {
+  useI18n();
   const { user: oauthUser, loading: authLoading } = useAuth();
   const { emailUser, isAdmin: isEmailAdmin, isLoading: emailAuthLoading, logout } = useEmailAuth();
   const [, navigate] = useLocation();
@@ -82,7 +85,7 @@ export default function AdminStats() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4" />
-          <p className="text-gray-500">加载中...</p>
+          <p className="text-gray-500">{ui("加载中...")}</p>
         </div>
       </div>
     );
@@ -95,10 +98,10 @@ export default function AdminStats() {
         <Card className="w-[400px]">
           <CardContent className="pt-6 text-center">
             <Shield className="w-12 h-12 mx-auto mb-4 text-red-400" />
-            <h2 className="text-xl font-semibold mb-2">权限不足</h2>
-            <p className="text-gray-500 mb-4">请先以管理员身份登录</p>
+            <h2 className="text-xl font-semibold mb-2">{ui("权限不足")}</h2>
+            <p className="text-gray-500 mb-4">{ui("请先以管理员身份登录")}</p>
             <Link href="/admin-login">
-              <Button>管理员登录</Button>
+              <Button>{ui("管理员登录")}</Button>
             </Link>
           </CardContent>
         </Card>
@@ -121,7 +124,7 @@ export default function AdminStats() {
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-500">总上传次数</p>
+                  <p className="text-sm text-gray-500">{ui("总上传次数")}</p>
                   <p className="text-3xl font-bold text-gray-900">
                     {stats?.total ?? "—"}
                   </p>
@@ -135,7 +138,7 @@ export default function AdminStats() {
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-500">支持的格式</p>
+                  <p className="text-sm text-gray-500">{ui("支持的格式")}</p>
                   <p className="text-3xl font-bold text-green-600">
                     {stats?.byExt?.length ?? "—"}
                   </p>
@@ -149,7 +152,7 @@ export default function AdminStats() {
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-500">不支持的格式</p>
+                  <p className="text-sm text-gray-500">{ui("不支持的格式")}</p>
                   <p className="text-3xl font-bold text-red-600">
                     {stats?.unsupported?.length ?? "—"}
                   </p>
@@ -163,7 +166,7 @@ export default function AdminStats() {
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-500">文件类别数</p>
+                  <p className="text-sm text-gray-500">{ui("文件类别数")}</p>
                   <p className="text-3xl font-bold text-purple-600">
                     {stats?.byCategory?.length ?? "—"}
                   </p>
@@ -179,7 +182,7 @@ export default function AdminStats() {
           {/* Category Distribution */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">按类别分布</CardTitle>
+              <CardTitle className="text-base">{ui("按类别分布")}</CardTitle>
             </CardHeader>
             <CardContent>
               {stats?.byCategory && stats.byCategory.length > 0 ? (
@@ -189,7 +192,7 @@ export default function AdminStats() {
                     return (
                       <div key={item.category} className="flex items-center gap-3">
                         <div className="w-20 text-sm text-gray-600">
-                          {CATEGORY_LABELS[item.category] || item.category}
+                          {CATEGORY_LABELS()[item.category] || item.category}
                         </div>
                         <div className="flex-1 bg-gray-100 rounded-full h-6 overflow-hidden">
                           <div
@@ -205,7 +208,7 @@ export default function AdminStats() {
                   })}
                 </div>
               ) : (
-                <p className="text-gray-400 text-sm text-center py-8">暂无数据</p>
+                <p className="text-gray-400 text-sm text-center py-8">{ui("暂无数据")}</p>
               )}
             </CardContent>
           </Card>
@@ -213,7 +216,7 @@ export default function AdminStats() {
           {/* Top Extensions */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">格式使用排行</CardTitle>
+              <CardTitle className="text-base">{ui("格式使用排行")}</CardTitle>
             </CardHeader>
             <CardContent>
               {stats?.byExt && stats.byExt.length > 0 ? (
@@ -242,7 +245,7 @@ export default function AdminStats() {
                   ))}
                 </div>
               ) : (
-                <p className="text-gray-400 text-sm text-center py-8">暂无数据</p>
+                <p className="text-gray-400 text-sm text-center py-8">{ui("暂无数据")}</p>
               )}
             </CardContent>
           </Card>
@@ -254,7 +257,7 @@ export default function AdminStats() {
             <CardHeader>
               <CardTitle className="text-base text-red-700 flex items-center gap-2">
                 <FileWarning className="w-5 h-5" />
-                用户上传了但不支持的格式（建议后期开发）
+                {ui("用户上传了但不支持的格式（建议后期开发）")}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -267,7 +270,7 @@ export default function AdminStats() {
                     <Badge variant="destructive" className="font-mono">
                       .{item.ext}
                     </Badge>
-                    <span className="text-sm text-red-600 font-medium">{item.count} 次</span>
+                    <span className="text-sm text-red-600 font-medium">{item.count} {ui("次")}</span>
                   </div>
                 ))}
               </div>
@@ -279,7 +282,7 @@ export default function AdminStats() {
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle className="text-base">上传记录</CardTitle>
+              <CardTitle className="text-base">{ui("上传记录")}</CardTitle>
               <div className="flex items-center gap-2">
                 {/* Category filter */}
                 <select
@@ -290,13 +293,13 @@ export default function AdminStats() {
                     setPage(1);
                   }}
                 >
-                  <option value="">全部类别</option>
-                  <option value="3d">3D 模型</option>
-                  <option value="cad">CAD 图纸</option>
-                  <option value="image">图片</option>
-                  <option value="video">视频</option>
-                  <option value="document">文档</option>
-                  <option value="unknown">未知格式</option>
+                  <option value="">{ui("全部类别")}</option>
+                  <option value="3d">{ui("3D 模型")}</option>
+                  <option value="cad">{ui("CAD 图纸")}</option>
+                  <option value="image">{ui("图片")}</option>
+                  <option value="video">{ui("视频")}</option>
+                  <option value="document">{ui("文档")}</option>
+                  <option value="unknown">{ui("未知格式")}</option>
                 </select>
                 {/* Supported filter */}
                 <select
@@ -308,9 +311,9 @@ export default function AdminStats() {
                     setPage(1);
                   }}
                 >
-                  <option value="">全部状态</option>
-                  <option value="true">已支持</option>
-                  <option value="false">不支持</option>
+                  <option value="">{ui("全部状态")}</option>
+                  <option value="true">{ui("已支持")}</option>
+                  <option value="false">{ui("不支持")}</option>
                 </select>
                 {/* Encrypted filter */}
                 <select
@@ -322,9 +325,9 @@ export default function AdminStats() {
                     setPage(1);
                   }}
                 >
-                  <option value="">全部加密状态</option>
-                  <option value="true">加密拦截</option>
-                  <option value="false">正常文件</option>
+                  <option value="">{ui("全部加密状态")}</option>
+                  <option value="true">{ui("加密拦截")}</option>
+                  <option value="false">{ui("正常文件")}</option>
                 </select>
               </div>
             </div>
@@ -334,13 +337,13 @@ export default function AdminStats() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-gray-50">
-                    <th className="text-left py-2 px-3 font-medium text-gray-600">时间</th>
-                    <th className="text-left py-2 px-3 font-medium text-gray-600">文件名</th>
-                    <th className="text-left py-2 px-3 font-medium text-gray-600">格式</th>
-                    <th className="text-left py-2 px-3 font-medium text-gray-600">大小</th>
-                    <th className="text-left py-2 px-3 font-medium text-gray-600">类别</th>
-                    <th className="text-left py-2 px-3 font-medium text-gray-600">状态</th>
-                    <th className="text-left py-2 px-3 font-medium text-gray-600">用户</th>
+                    <th className="text-left py-2 px-3 font-medium text-gray-600">{ui("时间")}</th>
+                    <th className="text-left py-2 px-3 font-medium text-gray-600">{ui("文件名")}</th>
+                    <th className="text-left py-2 px-3 font-medium text-gray-600">{ui("格式")}</th>
+                    <th className="text-left py-2 px-3 font-medium text-gray-600">{ui("大小")}</th>
+                    <th className="text-left py-2 px-3 font-medium text-gray-600">{ui("类别")}</th>
+                    <th className="text-left py-2 px-3 font-medium text-gray-600">{ui("状态")}</th>
+                    <th className="text-left py-2 px-3 font-medium text-gray-600">{ui("用户")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -366,33 +369,33 @@ export default function AdminStats() {
                             variant="secondary"
                             className={`text-xs text-white ${CATEGORY_COLORS[record.category] || "bg-gray-400"}`}
                           >
-                            {CATEGORY_LABELS[record.category] || record.category}
+                            {CATEGORY_LABELS()[record.category] || record.category}
                           </Badge>
                         </td>
                         <td className="py-2 px-3">
                           {(record as any).isEncrypted ? (
                             <Badge variant="destructive" className="text-xs bg-red-600">
-                              🔒 加密拦截
+                              {ui("🔒 加密拦截")}
                             </Badge>
                           ) : record.isSupported ? (
                             <Badge variant="outline" className="text-green-600 border-green-300 text-xs">
-                              已支持
+                              {ui("已支持")}
                             </Badge>
                           ) : (
                             <Badge variant="destructive" className="text-xs">
-                              不支持
+                              {ui("不支持")}
                             </Badge>
                           )}
                         </td>
                         <td className="py-2 px-3 text-gray-500">
-                          {record.userName || "匿名"}
+                          {record.userName || ui("匿名")}
                         </td>
                       </tr>
                     ))
                   ) : (
                     <tr>
                       <td colSpan={7} className="py-12 text-center text-gray-400">
-                        暂无上传记录
+                        {ui("暂无上传记录")}
                       </td>
                     </tr>
                   )}
@@ -404,7 +407,7 @@ export default function AdminStats() {
             {totalPages > 1 && (
               <div className="flex items-center justify-between mt-4 pt-4 border-t">
                 <span className="text-sm text-gray-500">
-                  共 {list?.total || 0} 条记录，第 {page}/{totalPages} 页
+                  {ui("共")} {list?.total || 0} {ui("条记录，第")} {page}/{totalPages} {ui("页")}
                 </span>
                 <div className="flex items-center gap-2">
                   <Button
@@ -414,7 +417,7 @@ export default function AdminStats() {
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                   >
                     <ChevronLeft className="w-4 h-4" />
-                    上一页
+                    {ui("上一页")}
                   </Button>
                   <Button
                     variant="outline"
@@ -422,8 +425,7 @@ export default function AdminStats() {
                     disabled={page >= totalPages}
                     onClick={() => setPage((p) => p + 1)}
                   >
-                    下一页
-                    <ChevronRight className="w-4 h-4" />
+                    {ui("下一页")} <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+import { ui, uiError } from "@/i18n/ui";
 import { useState, useEffect, useRef } from "react";
 import { Mail, User, Users, Calendar, Paperclip, FileText, AlertCircle } from "lucide-react";
 
@@ -35,11 +36,11 @@ async function parseEmlFile(file: File): Promise<EmailData> {
 
     // Format email address
     const formatAddr = (addr: any): string => {
-      if (!addr) return "未知";
+      if (!addr) return ui("未知");
       if (Array.isArray(addr)) {
         return addr.map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join("; ");
       }
-      return addr.name ? `${addr.name} <${addr.email}>` : addr.email || "未知";
+      return addr.name ? `${addr.name} <${addr.email}>` : addr.email || ui("未知");
     };
 
     // Format date
@@ -47,20 +48,20 @@ async function parseEmlFile(file: File): Promise<EmailData> {
     if (data.date) {
       try {
         const d = data.date instanceof Date ? data.date : new Date(data.date);
-        dateStr = d.toLocaleString("zh-CN");
+        dateStr = d.toLocaleString(document.documentElement.lang);
       } catch {
         dateStr = String(data.date);
       }
     }
 
     const attachments = (data.attachments || []).map((att: any) => ({
-      name: att.name || att.filename || "未命名附件",
+      name: att.name || att.filename || ui("未命名附件"),
       contentType: att.contentType || att.mimeType || "application/octet-stream",
       size: att.data ? (att.data instanceof Uint8Array ? att.data.length : att.data.length) : undefined,
     }));
 
     resolve({
-      subject: data.subject || "(无主题)",
+      subject: data.subject || ui("(无主题)"),
       from: formatAddr(data.from),
       to: formatAddr(data.to),
       cc: data.cc ? formatAddr(data.cc) : undefined,
@@ -82,7 +83,7 @@ async function parseMsgFile(file: File): Promise<EmailData> {
   await parser.parseBuffer(new Uint8Array(buffer));
 
   const attachments = (parser.getAttachments() || []).map((att: any) => ({
-    name: att.getFilename?.() || att.filename || "未命名附件",
+    name: att.getFilename?.() || att.filename || ui("未命名附件"),
     contentType: "application/octet-stream",
     size: att.getContent?.()?.length || att.content?.length || undefined,
   }));
@@ -93,18 +94,18 @@ async function parseMsgFile(file: File): Promise<EmailData> {
   if (sentDate) {
     try {
       const d = new Date(sentDate);
-      dateStr = isNaN(d.getTime()) ? sentDate : d.toLocaleString("zh-CN");
+      dateStr = isNaN(d.getTime()) ? sentDate : d.toLocaleString(document.documentElement.lang);
     } catch {
       dateStr = sentDate;
     }
   }
 
   return {
-    subject: parser.getSubject() || "(无主题)",
+    subject: parser.getSubject() || ui("(无主题)"),
     from: parser.getSenderName()
       ? `${parser.getSenderName()} <${parser.getSenderEmail() || ""}>`
-      : parser.getSenderEmail() || "未知",
-    to: parser.getTo() || "未知",
+      : parser.getSenderEmail() || ui("未知"),
+    to: parser.getTo() || ui("未知"),
     cc: parser.getCC()?.join("; ") || undefined,
     date: dateStr,
     textContent: parser.getTextContent() || undefined,
@@ -136,7 +137,7 @@ export default function EmailViewer({ file, onInfo }: EmailViewerProps) {
         } else if (ext === "msg") {
           data = await parseMsgFile(file);
         } else {
-          throw new Error(`不支持的邮件格式: .${ext}`);
+          throw new Error(`${ui("不支持的邮件格式: .")}${ext}`);
         }
 
         if (cancelled) return;
@@ -151,7 +152,7 @@ export default function EmailViewer({ file, onInfo }: EmailViewerProps) {
         });
       } catch (err: any) {
         if (cancelled) return;
-        setError(err.message || "解析邮件文件失败");
+        setError(uiError(err.message) || ui("解析邮件文件失败"));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -202,7 +203,7 @@ export default function EmailViewer({ file, onInfo }: EmailViewerProps) {
       <div className="w-full h-full flex items-center justify-center" style={{ minHeight: "400px" }}>
         <div className="text-center">
           <div className="w-10 h-10 rounded-full border-3 border-primary/30 border-t-primary animate-spin mx-auto mb-4" />
-          <p className="text-sm text-muted-foreground">正在解析邮件文件...</p>
+          <p className="text-sm text-muted-foreground">{ui("正在解析邮件文件...")}</p>
         </div>
       </div>
     );
@@ -215,7 +216,7 @@ export default function EmailViewer({ file, onInfo }: EmailViewerProps) {
           <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
             <AlertCircle className="w-8 h-8 text-destructive" />
           </div>
-          <h3 className="text-lg font-semibold text-destructive mb-2">邮件解析失败</h3>
+          <h3 className="text-lg font-semibold text-destructive mb-2">{ui("邮件解析失败")}</h3>
           <p className="text-sm text-muted-foreground">{error}</p>
         </div>
       </div>
@@ -235,25 +236,25 @@ export default function EmailViewer({ file, onInfo }: EmailViewerProps) {
         <div className="space-y-1 text-sm">
           <div className="flex items-start gap-2">
             <User className="w-3.5 h-3.5 text-muted-foreground mt-0.5 flex-shrink-0" />
-            <span className="text-muted-foreground w-10 flex-shrink-0">发件人</span>
+            <span className="text-muted-foreground w-10 flex-shrink-0">{ui("发件人")}</span>
             <span className="text-foreground break-all">{emailData.from}</span>
           </div>
           <div className="flex items-start gap-2">
             <Users className="w-3.5 h-3.5 text-muted-foreground mt-0.5 flex-shrink-0" />
-            <span className="text-muted-foreground w-10 flex-shrink-0">收件人</span>
+            <span className="text-muted-foreground w-10 flex-shrink-0">{ui("收件人")}</span>
             <span className="text-foreground break-all">{emailData.to}</span>
           </div>
           {emailData.cc && (
             <div className="flex items-start gap-2">
               <Users className="w-3.5 h-3.5 text-muted-foreground mt-0.5 flex-shrink-0" />
-              <span className="text-muted-foreground w-10 flex-shrink-0">抄送</span>
+              <span className="text-muted-foreground w-10 flex-shrink-0">{ui("抄送")}</span>
               <span className="text-foreground break-all">{emailData.cc}</span>
             </div>
           )}
           {emailData.date && (
             <div className="flex items-start gap-2">
               <Calendar className="w-3.5 h-3.5 text-muted-foreground mt-0.5 flex-shrink-0" />
-              <span className="text-muted-foreground w-10 flex-shrink-0">日期</span>
+              <span className="text-muted-foreground w-10 flex-shrink-0">{ui("日期")}</span>
               <span className="text-foreground">{emailData.date}</span>
             </div>
           )}
@@ -266,7 +267,7 @@ export default function EmailViewer({ file, onInfo }: EmailViewerProps) {
           <div className="flex items-center gap-2 text-sm">
             <Paperclip className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
             <span className="text-amber-700 font-medium">
-              附件 ({emailData.attachments.length})
+              {ui("附件 (")}{emailData.attachments.length})
             </span>
           </div>
           <div className="flex flex-wrap gap-2 mt-1.5">
@@ -285,7 +286,7 @@ export default function EmailViewer({ file, onInfo }: EmailViewerProps) {
               </div>
             ))}
           </div>
-          <p className="text-xs text-amber-500 mt-1">仅预览模式，附件不可下载</p>
+          <p className="text-xs text-amber-500 mt-1">{ui("仅预览模式，附件不可下载")}</p>
         </div>
       )}
 
@@ -296,13 +297,13 @@ export default function EmailViewer({ file, onInfo }: EmailViewerProps) {
             className={`text-xs px-2 py-1 rounded ${showHtml ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}
             onClick={() => setShowHtml(true)}
           >
-            HTML 视图
+            {ui("HTML 视图")}
           </button>
           <button
             className={`text-xs px-2 py-1 rounded ${!showHtml ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}
             onClick={() => setShowHtml(false)}
           >
-            纯文本
+            {ui("纯文本")}
           </button>
         </div>
       )}
@@ -314,7 +315,7 @@ export default function EmailViewer({ file, onInfo }: EmailViewerProps) {
             ref={iframeRef}
             className="w-full h-full border-0"
             sandbox="allow-same-origin"
-            title="邮件内容"
+            title={ui("邮件内容")}
             style={{ minHeight: "300px" }}
           />
         ) : emailData.textContent ? (
@@ -323,7 +324,7 @@ export default function EmailViewer({ file, onInfo }: EmailViewerProps) {
           </div>
         ) : (
           <div className="p-4 text-sm text-muted-foreground italic">
-            此邮件没有可显示的正文内容
+            {ui("此邮件没有可显示的正文内容")}
           </div>
         )}
       </div>

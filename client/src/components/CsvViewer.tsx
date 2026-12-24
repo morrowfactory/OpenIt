@@ -1,3 +1,4 @@
+import { ui, uiError } from "@/i18n/ui";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { Table, Search, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
 import jschardet from "jschardet";
@@ -189,7 +190,7 @@ export default function CsvViewer({ file, onInfo }: CsvViewerProps) {
         setLoading(false);
       } catch (err: any) {
         if (!cancelled) {
-          setError(err.message || "CSV 文件加载失败");
+          setError(uiError(err.message) || ui("CSV 文件加载失败"));
           setLoading(false);
         }
       }
@@ -222,7 +223,7 @@ export default function CsvViewer({ file, onInfo }: CsvViewerProps) {
     return (
       <div className="flex flex-col items-center justify-center h-full min-h-[400px] bg-muted/20">
         <div className="w-12 h-12 rounded-full border-4 border-primary/20 border-t-primary animate-spin mb-4" />
-        <p className="text-sm text-muted-foreground">正在解析 CSV 文件...</p>
+        <p className="text-sm text-muted-foreground">{ui("正在解析 CSV 文件...")}</p>
       </div>
     );
   }
@@ -240,7 +241,7 @@ export default function CsvViewer({ file, onInfo }: CsvViewerProps) {
     return (
       <div className="flex flex-col items-center justify-center h-full min-h-[400px] bg-muted/20">
         <Table className="w-12 h-12 text-muted-foreground/30 mb-3" />
-        <p className="text-sm text-muted-foreground">CSV 文件为空</p>
+        <p className="text-sm text-muted-foreground">{ui("CSV 文件为空")}</p>
       </div>
     );
   }
@@ -252,7 +253,7 @@ export default function CsvViewer({ file, onInfo }: CsvViewerProps) {
         <div className="flex items-center gap-1.5">
           <Table className="w-4 h-4 text-primary" />
           <span className="text-sm font-medium">
-            CSV 表格 ({data.length} 行 × {headers.length} 列)
+            {ui("CSV 表格 (")}{data.length} {ui("行 ×")} {headers.length} {ui("列)")}
           </span>
           {detectedEncoding && (
             <span className="text-xs text-muted-foreground ml-1">
@@ -267,7 +268,7 @@ export default function CsvViewer({ file, onInfo }: CsvViewerProps) {
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
             <input
               type="text"
-              placeholder="搜索..."
+              placeholder={ui("搜索...")}
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
@@ -281,7 +282,7 @@ export default function CsvViewer({ file, onInfo }: CsvViewerProps) {
           <button
             onClick={zoomOut}
             className="p-1 hover:bg-muted rounded"
-            title="缩小"
+            title={ui("缩小")}
           >
             <ZoomOut className="w-4 h-4" />
           </button>
@@ -291,14 +292,14 @@ export default function CsvViewer({ file, onInfo }: CsvViewerProps) {
           <button
             onClick={zoomIn}
             className="p-1 hover:bg-muted rounded"
-            title="放大"
+            title={ui("放大")}
           >
             <ZoomIn className="w-4 h-4" />
           </button>
           <button
             onClick={fitPage}
             className="p-1 hover:bg-muted rounded"
-            title="适应"
+            title={ui("适应")}
           >
             <Maximize2 className="w-4 h-4" />
           </button>
@@ -322,7 +323,7 @@ export default function CsvViewer({ file, onInfo }: CsvViewerProps) {
                     key={i}
                     className="border border-border px-2 py-1.5 text-left text-xs font-semibold whitespace-nowrap"
                   >
-                    {header || `列${i + 1}`}
+                    {header || `${ui("列")}${i + 1}`}
                   </th>
                 ))}
               </tr>
@@ -356,8 +357,8 @@ export default function CsvViewer({ file, onInfo }: CsvViewerProps) {
       {totalPages > 1 && (
         <div className="flex items-center justify-between px-3 py-2 border-t bg-muted/30">
           <span className="text-xs text-muted-foreground">
-            {searchTerm && `筛选结果: ${filteredData.length} 行 | `}
-            第 {currentPage}/{totalPages} 页
+            {searchTerm && `${ui("筛选结果: ")}${filteredData.length}${ui(" 行 | ")}`}
+            {ui("第")} {currentPage}/{totalPages} {ui("页")}
           </span>
           <div className="flex items-center gap-1">
             <button

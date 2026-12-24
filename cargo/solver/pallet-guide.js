@@ -258,6 +258,7 @@ function printGuide(guide) {
     @media print{body>:not(.pg-print){display:none!important}body{margin:0;background:white}.pg-print{print-color-adjust:exact}}
     </style>${palletPrintHtml(guide)}`;
   document.body.append(report);
+  window.localizeCargo?.(report);
   window.addEventListener('afterprint', () => report.remove(), { once: true });
   window.print();
 }

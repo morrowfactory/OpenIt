@@ -1,3 +1,4 @@
+import { uiError } from "@/i18n/ui";
 import { lazy, Suspense, useState, useCallback, useRef, useMemo, useEffect } from "react";
 import "@/studio.css";
 import { Button } from "@/components/ui/button";
@@ -281,7 +282,7 @@ async function loadRemoteFile(
         s.setStatus("ready");
       } catch (err: any) {
         s.setStatus("error");
-        s.setErrorMsg(err.message || messages.pptFailed);
+        s.setErrorMsg(uiError(err.message) || messages.pptFailed);
       }
     } else if (SUPPORTED_EMAIL.includes(ext)) {
       s.setViewerMode("email");
@@ -310,7 +311,7 @@ async function loadRemoteFile(
     }
   } catch (err: any) {
     s.setStatus("error");
-    s.setErrorMsg(err.message || messages.remoteFailed);
+    s.setErrorMsg(uiError(err.message) || messages.remoteFailed);
   }
 }
 
@@ -432,7 +433,7 @@ function HeaderAuth() {
 }
 
 export default function Home() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [tool, setTool] = useState<"measure" | "section" | "explode" | null>(null);
   const [cut, setCut] = useState(50);
   const [distance, setDistance] = useState<number | null>(null);
@@ -501,11 +502,6 @@ export default function Home() {
     window.addEventListener("hashchange", openReleases);
     return () => window.removeEventListener("hashchange", openReleases);
   }, []);
-
-  // Set page title for SEO
-  useEffect(() => {
-    document.title = `${t("brand.name")} - ${t("home.heroTitle")}`;
-  }, [t]);
 
   // Listen for fullscreen change (e.g. user presses Esc)
   useEffect(() => {
@@ -786,7 +782,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.loadPdfFailed"));
+        setErrorMsg(uiError(err.message) || t("home.loadPdfFailed"));
       }
     } else if (SUPPORTED_WORD.includes(ext)) {
       // Word file - use WordViewer
@@ -800,7 +796,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.loadWordFailed"));
+        setErrorMsg(uiError(err.message) || t("home.loadWordFailed"));
       }
     } else if (SUPPORTED_EXCEL.includes(ext)) {
       // Excel file - use ExcelViewer
@@ -814,7 +810,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.loadExcelFailed"));
+        setErrorMsg(uiError(err.message) || t("home.loadExcelFailed"));
       }
     } else if (SUPPORTED_PPT.includes(ext)) {
       setViewerMode("pdf");
@@ -829,7 +825,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.pptFailed"));
+        setErrorMsg(uiError(err.message) || t("home.pptFailed"));
       }
     } else if (SUPPORTED_CSV.includes(ext)) {
       // CSV file - use CsvViewer
@@ -843,7 +839,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.loadCsvFailed"));
+        setErrorMsg(uiError(err.message) || t("home.loadCsvFailed"));
       }
     } else if (SUPPORTED_ARCHIVE.includes(ext)) {
       // Archive file - use ArchiveViewer
@@ -857,7 +853,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.loadArchiveFailed"));
+        setErrorMsg(uiError(err.message) || t("home.loadArchiveFailed"));
       }
     } else if (SUPPORTED_EMAIL.includes(ext)) {
       // Email file (.eml, .msg) - use EmailViewer (preview only, no save)
@@ -871,7 +867,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.loadEmailFailed"));
+        setErrorMsg(uiError(err.message) || t("home.loadEmailFailed"));
       }
     } else if (SUPPORTED_MARKDOWN.includes(ext)) {
       // Markdown file (.md) - use MarkdownViewer
@@ -885,7 +881,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.loadMarkdownFailed"));
+        setErrorMsg(uiError(err.message) || t("home.loadMarkdownFailed"));
       }
     } else if (SUPPORTED_CODE.includes(ext)) {
       // Code file (.css) - use CodeViewer
@@ -899,7 +895,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.loadCodeFailed"));
+        setErrorMsg(uiError(err.message) || t("home.loadCodeFailed"));
       }
     } else if (SUPPORTED_VIDEO.includes(ext)) {
       // Video file - use VideoViewer
@@ -915,7 +911,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.loadVideoFailed"));
+        setErrorMsg(uiError(err.message) || t("home.loadVideoFailed"));
       }
     } else if (SUPPORTED_IMAGE.includes(ext)) {
       // Image file - use ImageViewer
@@ -931,7 +927,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.loadImageFailed"));
+        setErrorMsg(uiError(err.message) || t("home.loadImageFailed"));
       }
     } else if (SUPPORTED_2D_DWG.includes(ext)) {
       // DWG file - use DwgViewer (libredwg-web WASM → SVG)
@@ -947,7 +943,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.loadDwgFailed"));
+        setErrorMsg(uiError(err.message) || t("home.loadDwgFailed"));
       }
     } else if (SUPPORTED_2D_DXF.includes(ext)) {
       // DXF file - use DxfViewer
@@ -963,7 +959,7 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.loadDxfFailed"));
+        setErrorMsg(uiError(err.message) || t("home.loadDxfFailed"));
       }
     } else {
       // 3D file - use ThreeViewer
@@ -985,10 +981,10 @@ export default function Home() {
         setStatus("ready");
       } catch (err: any) {
         setStatus("error");
-        setErrorMsg(err.message || t("home.parseFailed"));
+        setErrorMsg(uiError(err.message) || t("home.parseFailed"));
       }
     }
-  }, [meshQuality]);
+  }, [meshQuality, t]);
 
   async function openSample(name: string) {
     setLoadingSample(true);
@@ -1028,13 +1024,13 @@ export default function Home() {
           toast.success(t("home.qualityChanged").replace("{quality}", t(`quality.${newQuality}`)));
         } catch (err: any) {
           setStatus("error");
-          setErrorMsg(err.message || t("home.reparseFailed"));
+          setErrorMsg(uiError(err.message) || t("home.reparseFailed"));
         } finally {
           setIsReparsing(false);
         }
       }
     }
-  }, [meshQuality, viewerMode, currentFileObj, status]);
+  }, [meshQuality, viewerMode, currentFileObj, status, t]);
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -1239,7 +1235,7 @@ export default function Home() {
                         <div className="text-sm text-slate-600">DWG · DXF · STEP · IGES · STL · PDF</div>
                       </div>
                     </section>
-                    {status === "error" && <p role="alert" className="p-4 text-destructive break-words">{errorMsg}</p>}
+                    {status === "error" && <p role="alert" className="p-4 text-destructive break-words">{uiError(errorMsg)}</p>}
                     <h2 className="mt-6 mb-3 text-xl font-semibold">{t("studio.examples")}</h2>
                     <div className="studio-samples">
                       {["drive.step","flange.dxf"].map(name => (
@@ -1952,7 +1948,7 @@ export default function Home() {
                       if (err.name === "AbortError") {
                         toast.info(t("home.uploadCancelled"));
                       } else {
-                        toast.error(err.message || t("home.saveFailed"));
+                        toast.error(uiError(err.message) || t("home.saveFailed"));
                       }
                       setUploadProgress(null);
                     } finally {
@@ -1984,7 +1980,7 @@ export default function Home() {
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                       </svg>
-                      <span>{uploadProgress.waitMessage || t("home.resumeUpload")}</span>
+                      <span>{language === "zh" && uploadProgress.waitMessage || t("home.resumeUpload") + " " + uploadProgress.uploadedChunks + "/" + uploadProgress.totalChunks}</span>
                     </div>
                   </div>
                 )}
@@ -2004,7 +2000,7 @@ export default function Home() {
                         <svg className="w-4 h-4 animate-pulse flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                           <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
                         </svg>
-                        <span>{uploadProgress.waitMessage || t("home.serverBusy")}</span>
+                        <span>{language === "zh" && uploadProgress.waitMessage || t("home.serverBusy") + " " + (uploadProgress.waitSeconds ?? "")}</span>
                       </div>
                       <button
                         type="button"
@@ -2244,7 +2240,7 @@ export default function Home() {
                     setShareLink(link);
                     toast.success(t("home.shareGenerated"));
                   } catch (err: any) {
-                    toast.error(err.message || t("home.shareFailed"));
+                    toast.error(uiError(err.message) || t("home.shareFailed"));
                   }
                 }}
               >

@@ -1,3 +1,5 @@
+import { useI18n } from "@/i18n";
+import { ui, uiError } from "@/i18n/ui";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
@@ -9,6 +11,7 @@ import { Shield, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 
 export default function AdminLogin() {
+  useI18n();
   const [, navigate] = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -16,21 +19,21 @@ export default function AdminLogin() {
   const loginMutation = trpc.emailAuth.login.useMutation({
     onSuccess: (data) => {
       if (data.user.role !== "admin") {
-        toast.error("This account does not have admin privileges");
+        toast.error(ui("您没有管理员权限"));
         return;
       }
-      toast.success("Admin login successful");
+      toast.success(ui("管理员登录"));
       navigate("/admin/users");
     },
     onError: (err) => {
-      toast.error(err.message || "Login failed");
+      toast.error(uiError(err.message) || ui("登录失败，请重试"));
     },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!username || !password) {
-      toast.error("Please enter username and password");
+      toast.error(ui("使用您的邮箱和密码登录"));
       return;
     }
     loginMutation.mutate({ email: username, password });
@@ -44,13 +47,13 @@ export default function AdminLogin() {
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-blue-100">
               <Shield className="h-6 w-6 text-blue-600" />
             </div>
-            <CardTitle className="text-xl">Admin Login</CardTitle>
-            <CardDescription>OpenIt admin console</CardDescription>
+            <CardTitle className="text-xl">{ui("管理员登录")}</CardTitle>
+            <CardDescription>{ui("零件云图 后台")}</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="username">Username</Label>
+                <Label htmlFor="username">{ui("邮箱")}</Label>
                 <Input
                   id="username"
                   type="text"
@@ -61,18 +64,18 @@ export default function AdminLogin() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{ui("密码")}</Label>
                 <Input
                   id="password"
                   type="password"
-                  placeholder="Enter password"
+                  placeholder={ui("输入密码")}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
                 />
               </div>
               <Button type="submit" className="w-full" disabled={loginMutation.isPending}>
-                {loginMutation.isPending ? "Logging in..." : "Log in"}
+                {loginMutation.isPending ? ui("登录中...") : ui("登录")}
               </Button>
             </form>
             <div className="mt-4 text-center">
@@ -83,7 +86,7 @@ export default function AdminLogin() {
                 onClick={() => navigate("/")}
               >
                 <ArrowLeft className="h-3 w-3" />
-                Back to home
+                {ui("返回首页")}
               </Button>
             </div>
           </CardContent>

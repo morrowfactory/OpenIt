@@ -1,3 +1,5 @@
+import { useI18n } from "@/i18n";
+import { ui, uiError } from "@/i18n/ui";
 import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -69,18 +71,19 @@ const formatFileSize = (bytes: number) => {
 const formatDate = (d: Date | string | null) => {
   if (!d) return "-";
   const date = new Date(d);
-  return date.toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleString(document.documentElement.lang, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 };
 
-const categoryLabels: Record<string, string> = {
-  "3d": "3D 模型",
-  cad: "CAD 图纸",
-  image: "图片",
-  video: "视频",
-  document: "文档",
-};
+const categoryLabels = (): Record<string, string> => ({
+  "3d": ui("3D 模型"),
+  cad: ui("CAD 图纸"),
+  image: ui("图片"),
+  video: ui("视频"),
+  document: ui("文档"),
+});
 
 export default function AdminFiles() {
+  useI18n();
   const { user: oauthUser } = useAuth();
   const { emailUser, isLoggedIn, isAdmin: isEmailAdmin, logout } = useEmailAuth();
   const [, navigate] = useLocation();
@@ -115,8 +118,8 @@ export default function AdminFiles() {
   const { data: stats } = trpc.adminFiles.stats.useQuery(undefined, { enabled: isAdmin });
 
   const deleteMut = trpc.adminFiles.delete.useMutation({
-    onSuccess: () => { toast.success("文件已删除"); refetch(); },
-    onError: (err) => toast.error(err.message),
+    onSuccess: () => { toast.success(ui("文件已删除")); refetch(); },
+    onError: (err) => toast.error(uiError(err.message)),
   });
 
   // Download requests queries
@@ -132,8 +135,8 @@ export default function AdminFiles() {
   const { data: drData, refetch: drRefetch } = trpc.adminDownloadRequests.list.useQuery(drQueryInput, { enabled: isAdmin && activeTab === "requests" });
   const { data: drStats } = trpc.adminDownloadRequests.stats.useQuery(undefined, { enabled: isAdmin });
   const updateDrStatus = trpc.adminDownloadRequests.updateStatus.useMutation({
-    onSuccess: () => { toast.success("状态已更新"); drRefetch(); },
-    onError: (err) => toast.error(err.message),
+    onSuccess: () => { toast.success(ui("状态已更新")); drRefetch(); },
+    onError: (err) => toast.error(uiError(err.message)),
   });
 
   const handleSearch = () => {
@@ -147,10 +150,10 @@ export default function AdminFiles() {
         <Card className="max-w-md w-full mx-4">
           <CardContent className="pt-6 text-center">
             <FileBox className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-40" />
-            <h2 className="text-lg font-semibold mb-2">无权限访问</h2>
-            <p className="text-sm text-muted-foreground mb-4">您没有管理员权限</p>
+            <h2 className="text-lg font-semibold mb-2">{ui("无权限访问")}</h2>
+            <p className="text-sm text-muted-foreground mb-4">{ui("您没有管理员权限")}</p>
             <Link href="/">
-              <Button variant="outline">返回首页</Button>
+              <Button variant="outline">{ui("返回首页")}</Button>
             </Link>
           </CardContent>
         </Card>
@@ -167,11 +170,11 @@ export default function AdminFiles() {
       <header className="border-b bg-white/80 backdrop-blur-sm">
         <div className="container flex items-center justify-between h-12">
           <div className="flex items-center gap-3">
-            <h2 className="text-base font-semibold">文件管理</h2>
+            <h2 className="text-base font-semibold">{ui("文件管理")}</h2>
           </div>
           <Button variant="outline" size="sm" className="gap-1" onClick={() => refetch()}>
             <RefreshCw className="w-3.5 h-3.5" />
-            刷新
+            {ui("刷新")}
           </Button>
         </div>
       </header>
@@ -187,7 +190,7 @@ export default function AdminFiles() {
             onClick={() => { setActiveTab("files"); }}
           >
             <FileBox className="w-4 h-4 inline mr-1.5" />
-            文件列表
+            {ui("文件列表")}
           </button>
           <button
             className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
@@ -196,8 +199,7 @@ export default function AdminFiles() {
             onClick={() => { setActiveTab("requests"); }}
           >
             <Download className="w-4 h-4 inline mr-1.5" />
-            下载申请
-            {drStats && drStats.pending > 0 && (
+            {ui("下载申请")} {drStats && drStats.pending > 0 && (
               <Badge variant="destructive" className="ml-1.5 text-[10px] px-1.5 py-0">{drStats.pending}</Badge>
             )}
           </button>
@@ -210,7 +212,7 @@ export default function AdminFiles() {
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-2 mb-1">
                   <FileBox className="w-4 h-4 text-primary" />
-                  <span className="text-xs text-muted-foreground">总文件数</span>
+                  <span className="text-xs text-muted-foreground">{ui("总文件数")}</span>
                 </div>
                 <p className="text-2xl font-bold">{stats.totalFiles}</p>
               </CardContent>
@@ -219,7 +221,7 @@ export default function AdminFiles() {
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-2 mb-1">
                   <HardDrive className="w-4 h-4 text-blue-500" />
-                  <span className="text-xs text-muted-foreground">总存储</span>
+                  <span className="text-xs text-muted-foreground">{ui("总存储")}</span>
                 </div>
                 <p className="text-2xl font-bold">{formatFileSize(stats.totalSize)}</p>
               </CardContent>
@@ -228,7 +230,7 @@ export default function AdminFiles() {
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-2 mb-1">
                   <Share2 className="w-4 h-4 text-green-500" />
-                  <span className="text-xs text-muted-foreground">分享中</span>
+                  <span className="text-xs text-muted-foreground">{ui("分享中")}</span>
                 </div>
                 <p className="text-2xl font-bold">{stats.totalShared}</p>
               </CardContent>
@@ -243,7 +245,7 @@ export default function AdminFiles() {
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-2 mb-1">
                   <Download className="w-4 h-4 text-primary" />
-                  <span className="text-xs text-muted-foreground">总申请</span>
+                  <span className="text-xs text-muted-foreground">{ui("总申请")}</span>
                 </div>
                 <p className="text-2xl font-bold">{drStats.total}</p>
               </CardContent>
@@ -252,7 +254,7 @@ export default function AdminFiles() {
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-2 mb-1">
                   <Clock className="w-4 h-4 text-amber-500" />
-                  <span className="text-xs text-muted-foreground">待处理</span>
+                  <span className="text-xs text-muted-foreground">{ui("待处理")}</span>
                 </div>
                 <p className="text-2xl font-bold text-amber-600">{drStats.pending}</p>
               </CardContent>
@@ -261,7 +263,7 @@ export default function AdminFiles() {
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-2 mb-1">
                   <CheckCircle className="w-4 h-4 text-green-500" />
-                  <span className="text-xs text-muted-foreground">已通过</span>
+                  <span className="text-xs text-muted-foreground">{ui("已通过")}</span>
                 </div>
                 <p className="text-2xl font-bold text-green-600">{drStats.approved}</p>
               </CardContent>
@@ -270,7 +272,7 @@ export default function AdminFiles() {
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-2 mb-1">
                   <XCircle className="w-4 h-4 text-red-500" />
-                  <span className="text-xs text-muted-foreground">已拒绝</span>
+                  <span className="text-xs text-muted-foreground">{ui("已拒绝")}</span>
                 </div>
                 <p className="text-2xl font-bold text-red-600">{drStats.rejected}</p>
               </CardContent>
@@ -282,7 +284,7 @@ export default function AdminFiles() {
         {activeTab === "files" && <div className="flex flex-col sm:flex-row gap-3">
           <div className="flex gap-2 flex-1">
             <Input
-              placeholder="搜索文件名或用户..."
+              placeholder={ui("搜索文件名或用户...")}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSearch()}
@@ -294,15 +296,15 @@ export default function AdminFiles() {
           </div>
           <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setPage(1); }}>
             <SelectTrigger className="w-[140px]">
-              <SelectValue placeholder="类别" />
+              <SelectValue placeholder={ui("类别")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部类别</SelectItem>
-              <SelectItem value="3d">3D 模型</SelectItem>
-              <SelectItem value="cad">CAD 图纸</SelectItem>
-              <SelectItem value="image">图片</SelectItem>
-              <SelectItem value="video">视频</SelectItem>
-              <SelectItem value="document">文档</SelectItem>
+              <SelectItem value="all">{ui("全部类别")}</SelectItem>
+              <SelectItem value="3d">{ui("3D 模型")}</SelectItem>
+              <SelectItem value="cad">{ui("CAD 图纸")}</SelectItem>
+              <SelectItem value="image">{ui("图片")}</SelectItem>
+              <SelectItem value="video">{ui("视频")}</SelectItem>
+              <SelectItem value="document">{ui("文档")}</SelectItem>
             </SelectContent>
           </Select>
         </div>}
@@ -312,7 +314,7 @@ export default function AdminFiles() {
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex gap-2 flex-1">
               <Input
-                placeholder="搜索申请人姓名/邮箱/公司..."
+                placeholder={ui("搜索申请人姓名/邮箱/公司...")}
                 value={drSearchInput}
                 onChange={(e) => setDrSearchInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && (() => { setDrSearchQuery(drSearchInput.trim()); setDrPage(1); })()}
@@ -324,13 +326,13 @@ export default function AdminFiles() {
             </div>
             <Select value={drStatusFilter} onValueChange={(v) => { setDrStatusFilter(v); setDrPage(1); }}>
               <SelectTrigger className="w-[140px]">
-                <SelectValue placeholder="状态" />
+                <SelectValue placeholder={ui("状态")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">全部状态</SelectItem>
-                <SelectItem value="pending">待处理</SelectItem>
-                <SelectItem value="approved">已通过</SelectItem>
-                <SelectItem value="rejected">已拒绝</SelectItem>
+                <SelectItem value="all">{ui("全部状态")}</SelectItem>
+                <SelectItem value="pending">{ui("待处理")}</SelectItem>
+                <SelectItem value="approved">{ui("已通过")}</SelectItem>
+                <SelectItem value="rejected">{ui("已拒绝")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -346,16 +348,16 @@ export default function AdminFiles() {
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-[50px]">ID</TableHead>
-                        <TableHead className="min-w-[150px]">文件名</TableHead>
-                        <TableHead className="w-[80px]">格式</TableHead>
-                        <TableHead className="w-[80px]">大小</TableHead>
-                        <TableHead className="w-[80px]">类别</TableHead>
-                        <TableHead className="w-[120px]">上传者</TableHead>
-                        <TableHead className="w-[60px]">分享</TableHead>
-                        <TableHead className="w-[60px]">浏览</TableHead>
-                        <TableHead className="w-[60px]">申请</TableHead>
-                        <TableHead className="w-[130px]">上传时间</TableHead>
-                        <TableHead className="w-[80px] text-right">操作</TableHead>
+                        <TableHead className="min-w-[150px]">{ui("文件名")}</TableHead>
+                        <TableHead className="w-[80px]">{ui("格式")}</TableHead>
+                        <TableHead className="w-[80px]">{ui("大小")}</TableHead>
+                        <TableHead className="w-[80px]">{ui("类别")}</TableHead>
+                        <TableHead className="w-[120px]">{ui("上传者")}</TableHead>
+                        <TableHead className="w-[60px]">{ui("分享")}</TableHead>
+                        <TableHead className="w-[60px]">{ui("浏览")}</TableHead>
+                        <TableHead className="w-[60px]">{ui("申请")}</TableHead>
+                        <TableHead className="w-[130px]">{ui("上传时间")}</TableHead>
+                        <TableHead className="w-[80px] text-right">{ui("操作")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -375,7 +377,7 @@ export default function AdminFiles() {
                           </TableCell>
                           <TableCell>
                             <Badge variant="secondary" className="text-xs">
-                              {categoryLabels[file.category] || file.category}
+                              {categoryLabels()[file.category] || file.category}
                             </Badge>
                           </TableCell>
                           <TableCell>
@@ -385,9 +387,9 @@ export default function AdminFiles() {
                           </TableCell>
                           <TableCell>
                             {file.shareEnabled ? (
-                              <Badge variant="default" className="text-[10px] py-0">开</Badge>
+                              <Badge variant="default" className="text-[10px] py-0">{ui("开")}</Badge>
                             ) : (
-                              <Badge variant="outline" className="text-[10px] py-0">关</Badge>
+                              <Badge variant="outline" className="text-[10px] py-0">{ui("关")}</Badge>
                             )}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground">
@@ -409,28 +411,28 @@ export default function AdminFiles() {
                             <div className="flex items-center justify-end gap-1">
                               {file.s3Url && (
                                 <a href={file.s3Url} target="_blank" rel="noopener noreferrer">
-                                  <Button variant="ghost" size="sm" className="h-7 w-7 p-0" title="查看文件">
+                                  <Button variant="ghost" size="sm" className="h-7 w-7 p-0" title={ui("查看文件")}>
                                     <ExternalLink className="w-3.5 h-3.5" />
                                   </Button>
                                 </a>
                               )}
                               <AlertDialog>
                                 <AlertDialogTrigger asChild>
-                                  <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-red-500 hover:text-red-700" title="删除">
+                                  <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-red-500 hover:text-red-700" title={ui("删除")}>
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </Button>
                                 </AlertDialogTrigger>
                                 <AlertDialogContent>
                                   <AlertDialogHeader>
-                                    <AlertDialogTitle>确认删除</AlertDialogTitle>
+                                    <AlertDialogTitle>{ui("确认删除")}</AlertDialogTitle>
                                     <AlertDialogDescription>
-                                      确定要删除文件 "{file.fileName}"（上传者: {file.ownerNickname}）吗？此操作不可撤销。
+                                      {ui("确定要删除文件 \"")}{file.fileName}{ui("\"（上传者:")} {file.ownerNickname}{ui("）吗？此操作不可撤销。")}
                                     </AlertDialogDescription>
                                   </AlertDialogHeader>
                                   <AlertDialogFooter>
-                                    <AlertDialogCancel>取消</AlertDialogCancel>
+                                    <AlertDialogCancel>{ui("取消")}</AlertDialogCancel>
                                     <AlertDialogAction onClick={() => deleteMut.mutate({ fileId: file.id })}>
-                                      确认删除
+                                      {ui("确认删除")}
                                     </AlertDialogAction>
                                   </AlertDialogFooter>
                                 </AlertDialogContent>
@@ -446,7 +448,7 @@ export default function AdminFiles() {
                 {/* Pagination */}
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between mt-4 pt-3 border-t">
-                    <span className="text-xs text-muted-foreground">共 {filesData.total} 个文件</span>
+                    <span className="text-xs text-muted-foreground">{ui("共")} {filesData.total} {ui("个文件")}</span>
                     <div className="flex items-center gap-2">
                       <Button variant="outline" size="sm" className="h-7" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>
                         <ChevronLeft className="w-3.5 h-3.5" />
@@ -462,7 +464,7 @@ export default function AdminFiles() {
             ) : (
               <div className="text-center py-8 text-muted-foreground">
                 <FileBox className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                <p className="text-sm">暂无文件</p>
+                <p className="text-sm">{ui("暂无文件")}</p>
               </div>
             )}
           </CardContent>
@@ -479,14 +481,14 @@ export default function AdminFiles() {
                       <TableHeader>
                         <TableRow>
                           <TableHead className="w-[50px]">ID</TableHead>
-                          <TableHead className="min-w-[120px]">申请人</TableHead>
-                          <TableHead className="w-[160px]">邮箱</TableHead>
-                          <TableHead className="w-[120px]">电话</TableHead>
-                          <TableHead className="w-[120px]">公司</TableHead>
-                          <TableHead className="min-w-[120px]">申请文件</TableHead>
-                          <TableHead className="w-[80px]">状态</TableHead>
-                          <TableHead className="w-[130px]">申请时间</TableHead>
-                          <TableHead className="w-[100px] text-right">操作</TableHead>
+                          <TableHead className="min-w-[120px]">{ui("申请人")}</TableHead>
+                          <TableHead className="w-[160px]">{ui("邮箱")}</TableHead>
+                          <TableHead className="w-[120px]">{ui("电话")}</TableHead>
+                          <TableHead className="w-[120px]">{ui("公司")}</TableHead>
+                          <TableHead className="min-w-[120px]">{ui("申请文件")}</TableHead>
+                          <TableHead className="w-[80px]">{ui("状态")}</TableHead>
+                          <TableHead className="w-[130px]">{ui("申请时间")}</TableHead>
+                          <TableHead className="w-[100px] text-right">{ui("操作")}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -509,12 +511,12 @@ export default function AdminFiles() {
                               <span className="text-xs truncate block max-w-[120px]" title={req.fileName}>
                                 {req.fileName}.{req.fileExt}
                               </span>
-                              <span className="text-[10px] text-muted-foreground">上传者: {req.ownerNickname}</span>
+                              <span className="text-[10px] text-muted-foreground">{ui("上传者:")} {req.ownerNickname}</span>
                             </TableCell>
                             <TableCell>
-                              {req.status === "pending" && <Badge variant="outline" className="text-[10px] py-0 text-amber-600 border-amber-300">待处理</Badge>}
-                              {req.status === "approved" && <Badge variant="default" className="text-[10px] py-0 bg-green-600">已通过</Badge>}
-                              {req.status === "rejected" && <Badge variant="destructive" className="text-[10px] py-0">已拒绝</Badge>}
+                              {req.status === "pending" && <Badge variant="outline" className="text-[10px] py-0 text-amber-600 border-amber-300">{ui("待处理")}</Badge>}
+                              {req.status === "approved" && <Badge variant="default" className="text-[10px] py-0 bg-green-600">{ui("已通过")}</Badge>}
+                              {req.status === "rejected" && <Badge variant="destructive" className="text-[10px] py-0">{ui("已拒绝")}</Badge>}
                             </TableCell>
                             <TableCell className="text-xs text-muted-foreground">
                               {formatDate(req.createdAt)}
@@ -526,7 +528,7 @@ export default function AdminFiles() {
                                     variant="ghost"
                                     size="sm"
                                     className="h-7 w-7 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                                    title="通过"
+                                    title={ui("通过")}
                                     onClick={() => updateDrStatus.mutate({ requestId: req.id, status: "approved" })}
                                   >
                                     <CheckCircle className="w-4 h-4" />
@@ -535,7 +537,7 @@ export default function AdminFiles() {
                                     variant="ghost"
                                     size="sm"
                                     className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
-                                    title="拒绝"
+                                    title={ui("拒绝")}
                                     onClick={() => updateDrStatus.mutate({ requestId: req.id, status: "rejected" })}
                                   >
                                     <XCircle className="w-4 h-4" />
@@ -552,7 +554,7 @@ export default function AdminFiles() {
                   {/* Pagination */}
                   {Math.ceil((drData.total || 0) / pageSize) > 1 && (
                     <div className="flex items-center justify-between mt-4 pt-3 border-t">
-                      <span className="text-xs text-muted-foreground">共 {drData.total} 条申请</span>
+                      <span className="text-xs text-muted-foreground">{ui("共")} {drData.total} {ui("条申请")}</span>
                       <div className="flex items-center gap-2">
                         <Button variant="outline" size="sm" className="h-7" onClick={() => setDrPage((p) => Math.max(1, p - 1))} disabled={drPage <= 1}>
                           <ChevronLeft className="w-3.5 h-3.5" />
@@ -568,7 +570,7 @@ export default function AdminFiles() {
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
                   <Download className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                  <p className="text-sm">暂无下载申请</p>
+                  <p className="text-sm">{ui("暂无下载申请")}</p>
                 </div>
               )}
             </CardContent>

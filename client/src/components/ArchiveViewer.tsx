@@ -1,3 +1,4 @@
+import { ui, uiError } from "@/i18n/ui";
 import React, { useState, useMemo, useEffect } from "react";
 import { Archive, Download, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -297,20 +298,20 @@ export function ArchiveViewer({ file, s3Url }: ArchiveViewerProps) {
   const getDownloadLocationTip = (): string => {
     const ua = navigator.userAgent;
     if (/iPhone|iPad|iPod/.test(ua)) {
-      return `\n\n\u6587\u4ef6\u4f4d\u7f6e: \u6253\u5f00 [\u6587\u4ef6] App -> \u6d4f\u89c8 -> \u4e0b\u8f7d`;
+      return ui(`\n\n\u6587\u4ef6\u4f4d\u7f6e: \u6253\u5f00 [\u6587\u4ef6] App -> \u6d4f\u89c8 -> \u4e0b\u8f7d`);
     } else if (/Android/.test(ua)) {
-      return `\n\n\u6587\u4ef6\u4f4d\u7f6e: \u6587\u4ef6\u7ba1\u7406\u5668 -> Download \u6587\u4ef6\u5939`;
+      return ui(`\n\n\u6587\u4ef6\u4f4d\u7f6e: \u6587\u4ef6\u7ba1\u7406\u5668 -> Download \u6587\u4ef6\u5939`);
     } else if (/Mac/.test(ua)) {
-      return `\n\n\u6587\u4ef6\u4f4d\u7f6e: Finder -> \u4e0b\u8f7d (Downloads)`;
+      return ui(`\n\n\u6587\u4ef6\u4f4d\u7f6e: Finder -> \u4e0b\u8f7d (Downloads)`);
     } else if (/Win/.test(ua)) {
-      return `\n\n\u6587\u4ef6\u4f4d\u7f6e: \u6b64\u7535\u8111 -> \u4e0b\u8f7d (\u6216\u6d4f\u89c8\u5668\u8bbe\u7f6e\u7684\u4e0b\u8f7d\u76ee\u5f55)`;
+      return ui(`\n\n\u6587\u4ef6\u4f4d\u7f6e: \u6b64\u7535\u8111 -> \u4e0b\u8f7d (\u6216\u6d4f\u89c8\u5668\u8bbe\u7f6e\u7684\u4e0b\u8f7d\u76ee\u5f55)`);
     }
     return "";
   };
 
   const handleExtractDownload = async () => {
     if (!file) {
-      alert("请先选择文件");
+      alert(ui("请先选择文件"));
       return;
     }
     setExtracting(true);
@@ -338,7 +339,7 @@ export function ArchiveViewer({ file, s3Url }: ArchiveViewerProps) {
           URL.revokeObjectURL(url);
           await new Promise((r) => setTimeout(r, 500));
         }
-        alert(`解压完成！已下载 ${fileEntries.length} 个文件。${getDownloadLocationTip()}`);
+        alert(`${ui("解压完成！已下载 ")}${fileEntries.length}${ui(" 个文件。")}${getDownloadLocationTip()}`);
       } else {
         // RAR/7z: send to server for extraction, then download each file
         const arrayBuffer = await file.arrayBuffer();
@@ -378,13 +379,13 @@ export function ArchiveViewer({ file, s3Url }: ArchiveViewerProps) {
             URL.revokeObjectURL(url);
             await new Promise((r) => setTimeout(r, 500));
           }
-          alert(`解压完成！已下载 ${result.files.length} 个文件。${getDownloadLocationTip()}`);
+          alert(`${ui("解压完成！已下载 ")}${result.files.length}${ui(" 个文件。")}${getDownloadLocationTip()}`);
         } else {
-          alert("压缩包内没有可解压的文件");
+          alert(ui("压缩包内没有可解压的文件"));
         }
       }
     } catch (err: any) {
-      alert(`解压失败: ${err.message}`);
+      alert(`${ui("解压失败: ")}${uiError(err.message)}`);
     } finally {
       setExtracting(false);
     }
@@ -402,8 +403,7 @@ export function ArchiveViewer({ file, s3Url }: ArchiveViewerProps) {
           <div className="flex items-center gap-1.5 shrink-0">
             <Archive className="w-4 h-4 text-primary" />
             <span className="text-sm font-medium">
-              {getFileExt(file).toUpperCase()} 压缩包
-            </span>
+              {getFileExt(file).toUpperCase()} {ui("压缩包")} </span>
           </div>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span>
@@ -414,10 +414,10 @@ export function ArchiveViewer({ file, s3Url }: ArchiveViewerProps) {
               ) : (
                 fileCount
               )}{" "}
-              个文件
+              {ui("个文件")}
             </span>
-            {dirCount > 0 && <span>{dirCount} 个文件夹</span>}
-            <span>解压后 {formatSize(totalSize)}</span>
+            {dirCount > 0 && <span>{dirCount} {ui("个文件夹")}</span>}
+            <span>{ui("解压后")} {formatSize(totalSize)}</span>
           </div>
         </div>
         <Button
@@ -426,10 +426,10 @@ export function ArchiveViewer({ file, s3Url }: ArchiveViewerProps) {
           onClick={handleExtractDownload}
           disabled={extracting || !file}
           className="shrink-0"
-          title="点击下载解压后的所有文件到浏览器默认下载位置"
+          title={ui("点击下载解压后的所有文件到浏览器默认下载位置")}
         >
           <Download className="w-4 h-4 mr-2" />
-          {extracting ? "解压中..." : "解压下载"}
+          {extracting ? ui("解压中...") : ui("解压下载")}
         </Button>
       </div>
 
@@ -438,7 +438,7 @@ export function ArchiveViewer({ file, s3Url }: ArchiveViewerProps) {
         <div className="relative">
           <Search className="absolute left-2 top-2.5 w-4 h-4 text-muted-foreground" />
           <Input
-            placeholder="搜索文件名..."
+            placeholder={ui("搜索文件名...")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-8 h-8 text-sm"
@@ -458,15 +458,15 @@ export function ArchiveViewer({ file, s3Url }: ArchiveViewerProps) {
       <div className="flex-1 overflow-auto p-3">
         {loading ? (
           <div className="text-center text-sm text-muted-foreground py-8">
-            正在解析压缩包...
+            {ui("正在解析压缩包...")}
           </div>
         ) : filteredFiles.length === 0 && searchQuery ? (
           <div className="text-center text-sm text-muted-foreground py-8">
-            未找到匹配的文件
+            {ui("未找到匹配的文件")}
           </div>
         ) : fileTree.length === 0 ? (
           <div className="text-center text-sm text-muted-foreground py-8">
-            压缩包内没有文件
+            {ui("压缩包内没有文件")}
           </div>
         ) : (
           <div className="space-y-0">{renderTree(fileTree)}</div>

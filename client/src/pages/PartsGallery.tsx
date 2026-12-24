@@ -1,3 +1,5 @@
+import { useI18n } from "@/i18n";
+import { ui, uiError } from "@/i18n/ui";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
@@ -50,7 +52,7 @@ const formatFileSize = (bytes: number) => {
 
 const formatDate = (d: Date | string | null) => {
   if (!d) return "-";
-  return new Date(d).toLocaleDateString("zh-CN", {
+  return new Date(d).toLocaleDateString(document.documentElement.lang, {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -58,6 +60,7 @@ const formatDate = (d: Date | string | null) => {
 };
 
 export default function PartsGallery() {
+  useI18n();
   const { emailUser, isLoggedIn, isApproved } = useEmailAuth();
   const [page, setPage] = useState(1);
   const [searchText, setSearchText] = useState("");
@@ -163,7 +166,7 @@ export default function PartsGallery() {
   const handleSubmitDownloadRequest = async () => {
     if (!downloadRequestFileId) return;
     if (!drForm.email || !drForm.phone || !drForm.company || !drForm.realName) {
-      toast.error("请填写姓名、邮箱、电话和公司名称");
+      toast.error(ui("请填写姓名、邮箱、电话和公司名称"));
       return;
     }
 
@@ -177,10 +180,10 @@ export default function PartsGallery() {
         realName: drForm.realName,
         message: drForm.message || undefined,
       });
-      toast.success("下载申请已提交，文件拥有者会看到您的申请");
+      toast.success(ui("下载申请已提交，文件拥有者会看到您的申请"));
       setDownloadRequestFileId(null);
     } catch (e: any) {
-      toast.error(e.message || "提交失败，请稍后重试");
+      toast.error(uiError(e.message) || ui("提交失败，请稍后重试"));
     } finally {
       setDrSubmitting(false);
     }
@@ -191,27 +194,27 @@ export default function PartsGallery() {
       <div className="rounded-2xl border border-white/80 bg-white/70 p-3 shadow-sm">
         <Box className="h-9 w-9 text-blue-500" />
       </div>
-      <span className="text-xs font-medium text-slate-500">3D 模型</span>
+      <span className="text-xs font-medium text-slate-500">{ui("3D 模型")}</span>
     </div>
   );
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950">
       <SiteHeader
-        title="3D 零件库"
+        title={ui("3D 零件库")}
         icon={<BrandMark />}
         right={isLoggedIn ? (
             <Link href="/profile">
               <Button variant="ghost" size="sm" className="gap-1.5">
                 <User className="h-4 w-4" />
-                {emailUser?.nickname || "个人中心"}
+                {emailUser?.nickname || ui("个人中心")}
               </Button>
             </Link>
           ) : (
             <Link href="/login">
               <Button size="sm" className="gap-1.5 bg-slate-950 hover:bg-slate-800">
                 <LogIn className="h-4 w-4" />
-                登录
+                {ui("登录")}
               </Button>
             </Link>
           )
@@ -225,28 +228,28 @@ export default function PartsGallery() {
               <div className="absolute inset-y-0 right-0 hidden w-32 bg-gradient-to-l from-blue-50 to-transparent lg:block" />
               <div className="relative max-w-3xl">
                 <Badge className="mb-2 border-blue-200 bg-blue-50 px-2 py-0 text-blue-700 hover:bg-blue-50">
-                  访客可在线预览
+                  {ui("访客可在线预览")}
                 </Badge>
                 <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                  3D / CAD 零件在线预览与下载申请
+                  {ui("3D / CAD 零件在线预览与下载申请")}
                 </h2>
                 <p className="mt-1.5 max-w-3xl text-sm leading-5 text-slate-600">
-                  客户无需登录即可查看公开零件预览；申请下载时会引导注册或登录，申请信息自动发送给文件拥有者审核。
+                  {ui("客户无需登录即可查看公开零件预览；申请下载时会引导注册或登录，申请信息自动发送给文件拥有者审核。")}
                 </p>
               </div>
             </div>
             <div className="grid grid-cols-3 border-t border-slate-200 bg-slate-50/70 lg:border-l lg:border-t-0">
               <div className="p-3 sm:p-4">
                 <div className="text-base font-semibold sm:text-lg">{data?.total ?? "--"}</div>
-                <div className="text-xs text-slate-500">公开零件</div>
+                <div className="text-xs text-slate-500">{ui("公开零件")}</div>
               </div>
               <div className="border-l border-slate-200 p-3 sm:p-4">
                 <div className="text-base font-semibold sm:text-lg">STEP</div>
-                <div className="text-xs text-slate-500">主流 CAD 格式</div>
+                <div className="text-xs text-slate-500">{ui("主流 CAD 格式")}</div>
               </div>
               <div className="border-l border-slate-200 p-3 sm:p-4">
-                <div className="text-base font-semibold sm:text-lg">审核制</div>
-                <div className="text-xs text-slate-500">下载更可控</div>
+                <div className="text-base font-semibold sm:text-lg">{ui("审核制")}</div>
+                <div className="text-xs text-slate-500">{ui("下载更可控")}</div>
               </div>
             </div>
           </div>
@@ -257,7 +260,7 @@ export default function PartsGallery() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
-                placeholder="搜索零件名称、图号或关键词..."
+                placeholder={ui("搜索零件名称、图号或关键词...")}
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") handleSearch(); }}
@@ -267,7 +270,7 @@ export default function PartsGallery() {
                 <button
                   onClick={handleClearSearch}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-700"
-                  aria-label="清除搜索"
+                  aria-label={ui("清除搜索")}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -278,7 +281,7 @@ export default function PartsGallery() {
               onChange={(e) => { setFilterExt(e.target.value); setPage(1); }}
               className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 outline-none transition focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100 lg:w-44"
             >
-              <option value="">全部格式</option>
+              <option value="">{ui("全部格式")}</option>
               <option value="stp">STP / STEP</option>
               <option value="stl">STL</option>
               <option value="obj">OBJ</option>
@@ -287,7 +290,7 @@ export default function PartsGallery() {
             </select>
             <Button onClick={handleSearch} className="h-11 rounded-xl bg-blue-600 px-5 hover:bg-blue-700">
               <Search className="h-4 w-4" />
-              搜索
+              {ui("搜索")}
             </Button>
           </div>
 
@@ -295,20 +298,20 @@ export default function PartsGallery() {
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Badge variant="secondary" className="gap-1 rounded-lg bg-slate-100 text-slate-700">
                 <Box className="h-3.5 w-3.5" />
-                {hasActiveFilter ? `找到 ${data.total} 个零件` : `共 ${data.total} 个零件`}
+                {hasActiveFilter ? `${ui("找到 ")}${data.total}${ui(" 个零件")}` : `${ui("共 ")}${data.total}${ui(" 个零件")}`}
               </Badge>
               {searchQuery && (
                 <Badge variant="outline" className="gap-1 rounded-lg border-blue-200 bg-blue-50 text-xs text-blue-700">
-                  搜索：{searchQuery}
-                  <button onClick={handleClearSearch} className="ml-1 hover:text-blue-950" aria-label="清除搜索条件">
+                  {ui("搜索：")}{searchQuery}
+                  <button onClick={handleClearSearch} className="ml-1 hover:text-blue-950" aria-label={ui("清除搜索条件")}>
                     <X className="h-3 w-3" />
                   </button>
                 </Badge>
               )}
               {filterExt && (
                 <Badge variant="outline" className="gap-1 rounded-lg border-blue-200 bg-blue-50 text-xs text-blue-700">
-                  格式：{filterExt.toUpperCase()}
-                  <button onClick={() => { setFilterExt(""); setPage(1); }} className="ml-1 hover:text-blue-950" aria-label="清除格式筛选">
+                  {ui("格式：")}{filterExt.toUpperCase()}
+                  <button onClick={() => { setFilterExt(""); setPage(1); }} className="ml-1 hover:text-blue-950" aria-label={ui("清除格式筛选")}>
                     <X className="h-3 w-3" />
                   </button>
                 </Badge>
@@ -326,8 +329,8 @@ export default function PartsGallery() {
         {!isLoading && data?.records.length === 0 && (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white py-20 text-center">
             <Box className="mx-auto mb-4 h-16 w-16 text-slate-300" />
-            <h3 className="text-lg font-medium text-slate-700">暂无公开 3D 零件</h3>
-            <p className="mt-1 text-sm text-slate-500">上传并公开模型后，会在这里展示给访客预览。</p>
+            <h3 className="text-lg font-medium text-slate-700">{ui("暂无公开 3D 零件")}</h3>
+            <p className="mt-1 text-sm text-slate-500">{ui("上传并公开模型后，会在这里展示给访客预览。")}</p>
           </div>
         )}
 
@@ -356,7 +359,7 @@ export default function PartsGallery() {
                   <div className="absolute inset-0 flex items-center justify-center bg-slate-950/0 transition-colors duration-200 group-hover:bg-slate-950/20">
                     <span className="flex translate-y-1 items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-900 opacity-0 shadow-lg backdrop-blur transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100">
                       <Eye className="h-3.5 w-3.5 text-blue-600" />
-                      在线预览
+                      {ui("在线预览")}
                     </span>
                   </div>
                   <div className="absolute right-2 top-2">
@@ -400,7 +403,7 @@ export default function PartsGallery() {
                           e.stopPropagation();
                           toggleFavorite.mutate({ fileId: part.id });
                         }}
-                        title={favIds.has(part.id) ? "取消收藏" : "收藏"}
+                        title={favIds.has(part.id) ? ui("取消收藏") : ui("收藏")}
                       >
                         <Heart className={`h-4 w-4 ${favIds.has(part.id) ? "fill-current" : ""}`} />
                       </Button>
@@ -415,7 +418,7 @@ export default function PartsGallery() {
                       }}
                     >
                       <Download className="h-3.5 w-3.5" />
-                      申请下载
+                      {ui("申请下载")}
                     </Button>
                   </div>
                 </CardContent>
@@ -442,23 +445,23 @@ export default function PartsGallery() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <UserPlus className="h-5 w-5 text-blue-600" />
-              下载需要注册或登录
+              {ui("下载需要注册或登录")}
             </DialogTitle>
             <DialogDescription>
-              访客可以直接预览零件。申请下载“{downloadRequestFileName}”需要先注册或登录账号，登录后申请会发送给文件拥有者审核。
+              {ui("访客可以直接预览零件。申请下载“")}{downloadRequestFileName}{ui("”需要先注册或登录账号，登录后申请会发送给文件拥有者审核。")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2 pt-2">
             <Link href="/register">
               <Button className="w-full gap-2 bg-blue-600 hover:bg-blue-700">
                 <UserPlus className="h-4 w-4" />
-                注册账号
+                {ui("注册账号")}
               </Button>
             </Link>
             <Link href="/login">
               <Button variant="outline" className="w-full gap-2">
                 <LogIn className="h-4 w-4" />
-                已有账号，去登录
+                {ui("已有账号，去登录")}
               </Button>
             </Link>
           </div>
@@ -470,7 +473,7 @@ export default function PartsGallery() {
           <DialogHeader className="border-b px-5 py-4">
             <DialogTitle className="flex items-center gap-2">
               <Box className="h-5 w-5 text-blue-600" />
-              {fileUrlData?.fileName || "3D 在线预览"}
+              {fileUrlData?.fileName || ui("3D 在线预览")}
             </DialogTitle>
           </DialogHeader>
           <div ref={previewContainerRef} className={`relative min-h-0 flex-1 bg-background px-2 pb-2 ${isFullscreen ? "!p-0 h-screen w-screen" : ""}`}>
@@ -481,7 +484,7 @@ export default function PartsGallery() {
             )}
             {fileUrlError && (
               <div className="flex h-full items-center justify-center text-red-500">
-                加载失败：{fileUrlError.message}
+                {ui("加载失败：")}{uiError(fileUrlError.message)}
               </div>
             )}
             {fileUrlData && !fileUrlLoading && (
@@ -497,7 +500,7 @@ export default function PartsGallery() {
               <button
                 onClick={toggleFullscreen}
                 className="absolute right-3 top-3 z-50 rounded-lg border border-border bg-background/80 p-2 shadow-md backdrop-blur-sm transition-colors hover:bg-accent"
-                title={isFullscreen ? "退出全屏 (Esc)" : "全屏预览 (F)"}
+                title={isFullscreen ? ui("退出全屏 (Esc)") : ui("全屏预览 (F)")}
               >
                 {isFullscreen ? <Minimize2 className="h-5 w-5 text-foreground" /> : <Maximize2 className="h-5 w-5 text-foreground" />}
               </button>
@@ -516,7 +519,7 @@ export default function PartsGallery() {
                 }}
               >
                 <Download className="h-4 w-4" />
-                申请下载此零件
+                {ui("申请下载此零件")}
               </Button>
             </div>
           )}
@@ -528,10 +531,10 @@ export default function PartsGallery() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Download className="h-5 w-5 text-blue-600" />
-              申请下载
+              {ui("申请下载")}
             </DialogTitle>
             <DialogDescription>
-              请确认联系信息，申请提交后文件拥有者会在后台看到并审核。
+              {ui("请确认联系信息，申请提交后文件拥有者会在后台看到并审核。")}
             </DialogDescription>
           </DialogHeader>
 
@@ -544,39 +547,39 @@ export default function PartsGallery() {
             <div className="space-y-1.5">
               <Label htmlFor="dr-name" className="flex items-center gap-1.5 text-sm font-medium">
                 <UserCircle className="h-3.5 w-3.5" />
-                姓名 <span className="text-red-500">*</span>
+                {ui("姓名")} <span className="text-red-500">*</span>
               </Label>
               <Input id="dr-name" value={drForm.realName} onChange={(e) => setDrForm((f) => ({ ...f, realName: e.target.value }))} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="dr-email" className="flex items-center gap-1.5 text-sm font-medium">
                 <Mail className="h-3.5 w-3.5" />
-                邮箱 <span className="text-red-500">*</span>
+                {ui("邮箱")} <span className="text-red-500">*</span>
               </Label>
               <Input id="dr-email" type="email" value={drForm.email} onChange={(e) => setDrForm((f) => ({ ...f, email: e.target.value }))} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="dr-phone" className="flex items-center gap-1.5 text-sm font-medium">
                 <Phone className="h-3.5 w-3.5" />
-                电话 <span className="text-red-500">*</span>
+                {ui("电话")} <span className="text-red-500">*</span>
               </Label>
               <Input id="dr-phone" value={drForm.phone} onChange={(e) => setDrForm((f) => ({ ...f, phone: e.target.value }))} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="dr-company" className="flex items-center gap-1.5 text-sm font-medium">
                 <Building2 className="h-3.5 w-3.5" />
-                公司名称 <span className="text-red-500">*</span>
+                {ui("公司名称")} <span className="text-red-500">*</span>
               </Label>
               <Input id="dr-company" value={drForm.company} onChange={(e) => setDrForm((f) => ({ ...f, company: e.target.value }))} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="dr-message" className="flex items-center gap-1.5 text-sm font-medium">
                 <MessageSquare className="h-3.5 w-3.5" />
-                留言 <span className="text-xs text-muted-foreground">（选填）</span>
+                {ui("留言")} <span className="text-xs text-muted-foreground">{ui("（选填）")}</span>
               </Label>
               <Textarea
                 id="dr-message"
-                placeholder="请简要说明下载用途..."
+                placeholder={ui("请简要说明下载用途...")}
                 value={drForm.message}
                 onChange={(e) => setDrForm((f) => ({ ...f, message: e.target.value }))}
                 rows={3}
@@ -587,18 +590,18 @@ export default function PartsGallery() {
 
           <DialogFooter className="pt-2">
             <Button variant="outline" onClick={() => setDownloadRequestFileId(null)}>
-              取消
+              {ui("取消")}
             </Button>
             <Button onClick={handleSubmitDownloadRequest} disabled={drSubmitting} className="gap-1.5 bg-blue-600 hover:bg-blue-700">
               {drSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  提交中...
+                  {ui("提交中...")}
                 </>
               ) : (
                 <>
                   <Download className="h-4 w-4" />
-                  提交申请
+                  {ui("提交申请")}
                 </>
               )}
             </Button>

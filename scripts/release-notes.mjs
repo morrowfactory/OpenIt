@@ -38,7 +38,7 @@ export function renderNotes(template, live, commits, product, sha, mode, current
     assert.equal(ids[0], current, '日志与在线版本不一致');
   }
   assert.ok(commits.has(sha) && commits.has(baseline), '提交不在完整主线');
-  if (mode === 'mirror') assert.equal(ids[0], sha, '装柜日志与国际站版本不一致');
+  if (mode === 'mirror') assert.equal(ids[0], sha, '产品日志与国际站版本不一致');
   if (mode === 'publish' && ids[0] !== sha) ids.unshift(sha);
   let last = Infinity;
   const rows = ids.map(id => {

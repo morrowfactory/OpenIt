@@ -1,12 +1,15 @@
+import { useI18n } from "@/i18n";
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { t } = useI18n();
   const { theme = "system" } = useTheme();
 
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
+      containerAriaLabel={t("brand.name")}
       className="toaster group"
       style={
         {

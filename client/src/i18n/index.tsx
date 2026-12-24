@@ -1,22 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-export const supportedLanguages = ["zh", "en", "es", "fr", "ru", "ja", "de", "ar"] as const;
-export type Language = (typeof supportedLanguages)[number];
+import { locale, selectLanguage, supportedLanguages, ui, type Language } from "./ui";
+export { supportedLanguages, type Language } from "./ui";
 
 type Dictionary = Record<string, string>;
-
-const STORAGE_KEY = "openit.language";
-
-const languageNames: Record<Language, string> = {
-  zh: "中文",
-  en: "English",
-  es: "Español",
-  fr: "Français",
-  ru: "Русский",
-  ja: "日本語",
-  de: "Deutsch",
-  ar: "العربية",
-};
 
 const en: Dictionary = {
   "releases.link": "Release notes",
@@ -661,28 +648,6 @@ const derived: Record<Exclude<Language, "zh" | "en">, Dictionary> = {
   },
 };
 
-const dictionaries: Record<Language, Dictionary> = {
-  zh,
-  en,
-  es: { ...en, ...derived.es },
-  fr: { ...en, ...derived.fr },
-  ru: { ...en, ...derived.ru },
-  ja: { ...en, ...derived.ja },
-  de: { ...en, ...derived.de },
-  ar: { ...en, ...derived.ar },
-};
-
-function normalizeLanguage(value?: string | null): Language {
-  const code = value?.toLowerCase().split("-")[0];
-  return supportedLanguages.includes(code as Language) ? (code as Language) : "en";
-}
-
-function detectLanguage(): Language {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) return normalizeLanguage(saved);
-  return normalizeLanguage(navigator.languages?.[0] || navigator.language);
-}
-
 type I18nContextValue = {
   language: Language;
   setLanguage: (language: Language) => void;
@@ -693,23 +658,37 @@ type I18nContextValue = {
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>(() => detectLanguage());
+  const [language, setLanguageState] = useState<Language>(locale);
 
   const setLanguage = (next: Language) => {
-    localStorage.setItem(STORAGE_KEY, next);
+    selectLanguage(next);
     setLanguageState(next);
   };
 
   useEffect(() => {
+    document.title = ui(zh["brand.name"]) + " - " + value.t("home.heroTitle");
+    document.querySelectorAll<HTMLMetaElement>('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]').forEach(meta => {
+      meta.content = value.t("home.heroBody");
+    });
+    document.querySelectorAll<HTMLMetaElement>('meta[property="og:title"], meta[name="twitter:title"]').forEach(meta => {
+      meta.content = document.title;
+    });
     document.documentElement.lang = language === "zh" ? "zh-CN" : language;
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   }, [language]);
 
+  const names = useMemo(() => new Intl.DisplayNames([language], { type: "language" }), [language]);
   const value = useMemo<I18nContextValue>(() => ({
     language,
     setLanguage,
-    languageNames,
-    t: (key: string) => dictionaries[language][key] ?? dictionaries.en[key] ?? key,
+    languageNames: Object.fromEntries(supportedLanguages.map(code =>
+      [code, names.of(code) ?? code]
+    )) as Record<Language, string>,
+    t: (key: string) => {
+      if (language === "zh") return zh[key] ?? key;
+      if (language === "en") return en[key] ?? key;
+      return derived[language][key] ?? ui(zh[key] ?? en[key] ?? key, language);
+    },
   }), [language]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

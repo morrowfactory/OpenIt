@@ -1,3 +1,4 @@
+import { ui, uiError } from "@/i18n/ui";
 import { useEffect, useRef, useState, useCallback } from "react";
 import * as pdfjsLib from "pdfjs-dist";
 import {
@@ -77,7 +78,7 @@ export default function PdfViewer({ file, hideDownload, onInfo }: PdfViewerProps
         setLoading(false);
       } catch (err: any) {
         if (!cancelled) {
-          setError(err.message || "PDF 加载失败");
+          setError(uiError(err.message) || ui("PDF 加载失败"));
           setLoading(false);
         }
       }
@@ -232,7 +233,7 @@ export default function PdfViewer({ file, hideDownload, onInfo }: PdfViewerProps
       <div className="w-full h-full flex items-center justify-center bg-muted/30">
         <div className="text-center">
           <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground">正在加载 PDF...</p>
+          <p className="text-sm text-muted-foreground">{ui("正在加载 PDF...")}</p>
         </div>
       </div>
     );
@@ -242,7 +243,7 @@ export default function PdfViewer({ file, hideDownload, onInfo }: PdfViewerProps
     return (
       <div className="w-full h-full flex items-center justify-center bg-muted/30">
         <div className="text-center text-destructive">
-          <p className="text-sm">PDF 加载失败: {error}</p>
+          <p className="text-sm">{ui("PDF 加载失败:")} {error}</p>
         </div>
       </div>
     );
@@ -270,7 +271,7 @@ export default function PdfViewer({ file, hideDownload, onInfo }: PdfViewerProps
             onClick={prevPage}
             disabled={currentPage <= 1}
             className="p-1.5 rounded-md hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            title="上一页"
+            title={ui("上一页")}
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -281,7 +282,7 @@ export default function PdfViewer({ file, hideDownload, onInfo }: PdfViewerProps
             onClick={nextPage}
             disabled={currentPage >= totalPages}
             className="p-1.5 rounded-md hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            title="下一页"
+            title={ui("下一页")}
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -292,28 +293,28 @@ export default function PdfViewer({ file, hideDownload, onInfo }: PdfViewerProps
           <button
             onClick={zoomIn}
             className="p-1.5 rounded-md hover:bg-muted transition-colors"
-            title="放大"
+            title={ui("放大")}
           >
             <ZoomIn className="w-4 h-4" />
           </button>
           <button
             onClick={zoomOut}
             className="p-1.5 rounded-md hover:bg-muted transition-colors"
-            title="缩小"
+            title={ui("缩小")}
           >
             <ZoomOut className="w-4 h-4" />
           </button>
           <button
             onClick={fitPage}
             className="p-1.5 rounded-md hover:bg-muted transition-colors"
-            title="适应页面"
+            title={ui("适应页面")}
           >
             <Maximize2 className="w-4 h-4" />
           </button>
           <button
             onClick={rotate}
             className="p-1.5 rounded-md hover:bg-muted transition-colors"
-            title="旋转"
+            title={ui("旋转")}
           >
             <RotateCw className="w-4 h-4" />
           </button>
@@ -321,7 +322,7 @@ export default function PdfViewer({ file, hideDownload, onInfo }: PdfViewerProps
             <button
               onClick={downloadFile}
               className="p-1.5 rounded-md hover:bg-muted transition-colors"
-              title="下载"
+              title={ui("下载")}
             >
               <Download className="w-4 h-4" />
             </button>
