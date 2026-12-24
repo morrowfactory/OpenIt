@@ -57,6 +57,22 @@ export default function About() {
         <h2>{story.freeTitle}</h2>
         <p>{richText(story.ai)}</p>
         <p>{story.invitation}</p>
+        <h2>{story.contributeTitle}</h2>
+        <p>{story.contribute}</p>
+        <ul className="space-y-3">
+          {[
+            { name: t("brand.name"), url: "https://github.com/morrowfactory/OpenIt" },
+            { name: t("home.cargoPlanner"), url: "https://github.com/morrowfactory/open-cargo-planner" },
+          ].map(({ name, url }) => (
+            <li key={url}>
+              <strong className="block">{name}</strong>
+              <a href={url} dir="ltr" target="_blank" rel="noopener noreferrer"
+                className="text-[#1459c0] underline underline-offset-4">
+                {url}
+              </a>
+            </li>
+          ))}
+        </ul>
         <footer className="mt-7 text-end">{richText(story.signature)}</footer>
       </main>
     </div>
