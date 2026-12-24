@@ -17,6 +17,7 @@
     "baseUrl": ".",
     "types": ["node", "vite/client"],
     "paths": {
+      "@dwg-acis": ["./node_modules/dwg-geometry/lib/acis/index"],
       "@/*": ["./client/src/*"],
       "@shared/*": ["./shared/*"]
     }

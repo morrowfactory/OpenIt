@@ -10,14 +10,17 @@ type Props = {
   size?: number;
   title?: string;
   batches?: BatchProgress;
+  percent?: number;
+  slowHint?: string;
   onCancel?: () => void;
 };
 
-export default function ParseProgress({ size = 0, title, batches, onCancel }: Props) {
+export default function ParseProgress({ size = 0, title, batches, percent: progress, slowHint, onCancel }: Props) {
   const { t, language } = useI18n();
   // Batch sizes vary. Report completed batches, never an estimate of time remaining.
-  const percent = batches ? Math.floor(100 * batches.current / batches.total) : null;
+  const percent = batches ? Math.floor(100 * batches.current / batches.total) : progress ?? null;
   const label = batches ? ui("已完成批次") : title || t("home.parsingFile");
+  const hint = size >= LARGE_FILE_BYTES ? ui("文件较大，解析需要一些时间，请耐心等待。") : slowHint;
   return (
     <div className="mx-auto w-full max-w-md space-y-2.5 text-start text-sm [overflow-wrap:anywhere]">
       <div role="status" className="space-y-2">
@@ -32,11 +35,11 @@ export default function ParseProgress({ size = 0, title, batches, onCancel }: Pr
         </div>
       </div>
       <Progress value={percent} aria-label={label} />
-      {(size >= LARGE_FILE_BYTES || onCancel) && (
+      {(hint || onCancel) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {size >= LARGE_FILE_BYTES && (
+          {hint && (
             <p className="min-w-0 flex-[1_1_10rem] text-muted-foreground leading-5 text-balance">
-              {ui("文件较大，解析需要一些时间，请耐心等待。")}
+              {hint}
             </p>
           )}
           {onCancel && (

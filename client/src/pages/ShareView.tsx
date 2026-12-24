@@ -19,7 +19,7 @@ import {
   Share2,
   Download,
 } from "lucide-react";
-import { Link, useParams } from "wouter";
+import { Link, useLocation, useParams } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import ThreeViewer, { type ParsedMeshData } from "@/components/ThreeViewer";
@@ -65,6 +65,7 @@ const formatDate = (d: Date | string | null) => {
 
 export default function ShareView() {
   useI18n();
+  const [, navigate] = useLocation();
   const params = useParams<{ token: string }>();
   const token = params.token || "";
 
@@ -198,8 +199,9 @@ export default function ShareView() {
           setStatus("ready");
         } else if (SUPPORTED_2D_DWG.includes(ext)) {
           setViewerMode("2d-dwg");
-          const resp = await fetch(sharedFile.s3Url);
+          const resp = await fetch(sharedFile.s3Url, { signal });
           const buffer = await resp.arrayBuffer();
+          if (signal.aborted) return;
           setDwgFileBuffer(buffer);
           setStatus("ready");
         } else if (SUPPORTED_3D.includes(ext)) {
@@ -309,11 +311,12 @@ export default function ShareView() {
           {/* Left: Viewer */}
           <div className="space-y-4">
             <Card className={`overflow-hidden ${isFullscreen ? "!rounded-none" : ""}`}>
-              <div ref={viewerContainerRef} className={`relative bg-background ${isFullscreen ? "h-screen w-screen" : status === "ready" ? "min-h-[400px] h-[60vh]" : "min-h-[300px]"} bg-muted/20`}>
+              <div ref={viewerContainerRef} className={`relative bg-background ${isFullscreen ? "h-screen w-screen" : isDwg ? "min-h-36 h-[min(60dvh,calc(100dvh-158px))]" : status === "ready" ? "min-h-[400px] h-[60vh]" : "min-h-[300px]"} bg-muted/20`}>
                 {(status === "loading" || status === "parsing") && (
                   <div className="absolute inset-0 flex items-center p-5">
                     <ParseProgress size={sharedFile.fileSize} batches={batches}
-                      title={status === "loading" ? ui("正在下载文件...") : ui("正在解析 3D 模型...")} />
+                      title={status === "loading" ? ui("正在下载文件...") : ui("正在解析 3D 模型...")}
+                      onCancel={isDwg ? () => navigate("/") : undefined} />
                   </div>
                 )}
                 {status === "error" && (
@@ -343,7 +346,8 @@ export default function ShareView() {
                     ) : viewerMode === "image" ? (
                       <ImageViewer imageUrl={imageUrl} fileSize={sharedFile.fileSize} fileName={sharedFile.fileName} hideDownload onImageLoaded={(info) => setImageInfo(info)} />
                     ) : viewerMode === "2d-dwg" ? (
-                      <DwgViewerComponent fileBuffer={dwgFileBuffer} fileName={sharedFile.fileName} onParsed={(info) => setDwgInfo(info)} />
+                      <DwgViewerComponent fileBuffer={dwgFileBuffer} fileName={sharedFile.fileName}
+                        onParsed={setDwgInfo} onCancel={() => navigate("/")} />
                     ) : viewerMode === "2d-dxf" ? (
                       <DxfViewerComponent fileUrl={dxfFileUrl} fileSize={sharedFile.fileSize} />
                     ) : viewerMode === "3d" ? (
@@ -352,7 +356,7 @@ export default function ShareView() {
                   </>
                 )}
                 {/* Fullscreen toggle button */}
-                {status === "ready" && (
+                {status === "ready" && (!isDwg || dwgInfo) && (
                   <button
                     onClick={toggleFullscreen}
                     className="absolute top-3 right-3 z-50 p-2 rounded-lg bg-background/80 backdrop-blur-sm border border-border shadow-md hover:bg-accent transition-colors"
@@ -366,7 +370,7 @@ export default function ShareView() {
                   </button>
                 )}
                 {/* Fullscreen overlay: filename + controls hint */}
-                {isFullscreen && status === "ready" && sharedFile && (
+                {isFullscreen && status === "ready" && sharedFile && !isDwg && (
                   <div className="absolute bottom-0 left-0 right-0 z-40 pointer-events-none">
                     <div className="bg-gradient-to-t from-black/60 to-transparent px-6 py-4">
                       <p className="text-white text-sm font-medium truncate mb-1">{sharedFile.fileName}</p>
@@ -407,7 +411,7 @@ export default function ShareView() {
             </Card>
 
             {/* Controls hint */}
-            {status === "ready" && (
+            {status === "ready" && !isDwg && (
               <div className="flex items-center justify-center gap-6 text-xs text-muted-foreground">
                 {viewerMode === "3d" ? (
                   <>

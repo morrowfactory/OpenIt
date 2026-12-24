@@ -468,7 +468,7 @@ export default function Home() {
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [meshCount, setMeshCount] = useState<number>(0);
   const [vertexCount, setVertexCount] = useState<number>(0);
-  const [dwgInfo, setDwgInfo] = useState<{ entityCount: number; layerCount: number } | null>(null);
+  const [dwgInfo, setDwgInfo] = useState<{ entityCount: number; layerCount: number; has3d: boolean } | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [imageInfo, setImageInfo] = useState<{ width: number; height: number } | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
@@ -515,6 +515,16 @@ export default function Home() {
   const videoViewerRef = useRef<VideoViewerHandle>(null);
   const threeViewerRef = useRef<ThreeViewerHandle>(null);
   const dwgViewerRef = useRef<DwgViewerHandle>(null);
+
+  const cancelDwg = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    setPendingThumbFileId(null);
+    setCurrentFileObj(null);
+    setDwgFileBuffer(null);
+    setDwgInfo(null);
+    setViewerMode(null);
+    setStatus("idle");
+  };
 
   const { emailUser, isLoggedIn, isApproved } = useEmailAuth();
 
@@ -672,6 +682,7 @@ export default function Home() {
 
   // Auto-generate thumbnail when preview loads with generateThumb param
   useEffect(() => {
+    if (viewerMode === "2d-dwg" && !dwgInfo) return;
     if (pendingThumbFileId && status === "ready" && viewerContainerRef.current) {
       const fileId = pendingThumbFileId;
       setPendingThumbFileId(null);
@@ -702,8 +713,7 @@ export default function Home() {
             }
           } else {
             // Non-video: use the standard viewer capture
-            const waitTime = viewerMode === "2d-dwg" ? 5000 : 2000;
-            await new Promise(r => setTimeout(r, waitTime));
+            await new Promise(r => setTimeout(r, 2000));
             thumbBase64 = await captureThumbFromViewer();
           }
 
@@ -722,7 +732,7 @@ export default function Home() {
         }
       })();
     }
-  }, [pendingThumbFileId, status]);
+  }, [pendingThumbFileId, status, viewerMode, dwgInfo]);
   const { data: quota, refetch: refetchQuota } = trpc.userFiles.quota.useQuery(undefined, { enabled: isLoggedIn && isApproved });
   const uploadMut = trpc.userFiles.upload.useMutation();
   const toggleShareMut = trpc.userFiles.toggleShare.useMutation();
@@ -967,7 +977,7 @@ export default function Home() {
         setErrorMsg(uiError(err.message) || t("home.loadImageFailed"));
       }
     } else if (SUPPORTED_2D_DWG.includes(ext)) {
-      // DWG file - use DwgViewer (libredwg-web WASM → SVG)
+      // DwgViewer owns decoding and drawing after the file has been read.
       setViewerMode("2d-dwg");
       setStatus("parsing");
 
@@ -1173,7 +1183,7 @@ export default function Home() {
   }, []);
 
   const handleDwgParsed = useCallback(
-    (info: { entityCount: number; layerCount: number }) => {
+    (info: { entityCount: number; layerCount: number; has3d: boolean }) => {
       setDwgInfo(info);
     },
     []
@@ -1264,12 +1274,18 @@ export default function Home() {
                     ? "studio-partial"
                     : isFullscreen
                       ? "h-screen w-screen"
-                      : status === "ready"
-                        ? "h-[calc(100dvh-158px)] min-h-[500px] overflow-hidden"
-                        : ""
+                      : viewerMode === "2d-dwg"
+                        ? "h-[calc(100dvh-158px)] min-h-36 overflow-hidden"
+                        : status === "ready"
+                          ? "h-[calc(100dvh-158px)] min-h-[500px] overflow-hidden"
+                          : ""
                 }`}
               >
-                <Suspense fallback={<ViewerLoading />}>
+                <Suspense fallback={viewerMode === "2d-dwg" ? (
+                  <div className="flex h-full items-center px-4">
+                    <ParseProgress size={fileSize} title={ui("正在加载 CAD 引擎...")} onCancel={cancelDwg} />
+                  </div>
+                ) : <ViewerLoading />}>
                 {landing ? (
                   <>
                     <section className={isDragOver ? "studio-drop dragging" : "studio-drop"}
@@ -1468,6 +1484,7 @@ export default function Home() {
                     fileBuffer={dwgFileBuffer}
                     fileName={fileName}
                     onParsed={handleDwgParsed}
+                    onCancel={cancelDwg}
                   />
                 ) : viewerMode === "2d-dxf" ? (
                   <DxfViewerComponent fileUrl={dxfFileUrl} fileSize={fileSize} />
@@ -1494,7 +1511,7 @@ export default function Home() {
                   </output>}
                 </>}
                 {/* Fullscreen toggle button — hidden for archive mode to avoid overlapping the action bar */}
-                {status === "ready" && viewerMode !== "archive" && (
+                {status === "ready" && viewerMode !== "archive" && (viewerMode !== "2d-dwg" || dwgInfo) && (
                   <button
                     onClick={toggleFullscreen}
                     className="absolute top-3 right-3 z-50 p-2 rounded-lg bg-background/80 backdrop-blur-sm border border-border shadow-md hover:bg-accent transition-colors"
@@ -1508,7 +1525,7 @@ export default function Home() {
                   </button>
                 )}
                 {/* Fullscreen overlay: filename + controls hint */}
-                {isFullscreen && status === "ready" && (
+                {isFullscreen && status === "ready" && viewerMode !== "2d-dwg" && (
                   <div className="absolute bottom-0 left-0 right-0 z-40 pointer-events-none">
                     <div className="bg-gradient-to-t from-black/60 to-transparent px-6 py-4">
                       <p className="text-white text-sm font-medium truncate mb-1">{fileName}</p>
@@ -1524,7 +1541,7 @@ export default function Home() {
                             <span>{t("home.wheelZoom")}</span>
                             <span>{t("home.dragPan")}</span>
                           </>
-                        ) : viewerMode === "2d-dxf" || viewerMode === "2d-dwg" ? (
+                        ) : viewerMode === "2d-dxf" ? (
                           <>
                             <span>{t("home.wheelZoom")}</span>
                             <span>{t("home.dragPan")}</span>
@@ -1549,7 +1566,7 @@ export default function Home() {
             </Card>
 
             {/* Controls hint */}
-            {status === "ready" && (
+            {status === "ready" && viewerMode !== "2d-dwg" && (
               <div className="studio-hints text-xs text-muted-foreground">
                 {viewerMode === "3d" ? (
                   <>
@@ -1771,7 +1788,7 @@ export default function Home() {
                     </span>
                     <span className="flex items-center gap-1.5">
                       <span className="text-muted-foreground">{t("home.view")}</span>
-                      <span className="font-medium">2D WebGL</span>
+                      <span className="font-medium">{dwgInfo?.has3d ? "2D / 3D WebGL" : "2D WebGL"}</span>
                     </span>
                     {dwgInfo && (
                       <>

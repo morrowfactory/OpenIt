@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ParseProgress, { type BatchProgress } from "@/components/ParseProgress";
 import { I18nProvider, supportedLanguages } from "@/i18n";
-import { selectLanguage } from "@/i18n/ui";
+import { selectLanguage, ui } from "@/i18n/ui";
 import { LARGE_FILE_BYTES } from "@/lib/fileMetadata";
 
 function render(size: number, batches?: BatchProgress) {
@@ -33,5 +33,20 @@ it("各语言均按已完成批次计算进度并保留取消按钮", () => {
     expect(html).toContain("3 / 10");
     expect(html).toContain("<button");
     if (lang !== "zh") expect(html).not.toMatch(/文件较大|已完成批次|取消/);
+  }
+});
+
+it("各语言均显示 DWG 百分比，小图解析慢时也有等待提示", () => {
+  for (const lang of supportedLanguages) {
+    selectLanguage(lang);
+    const slowHint = ui("图纸仍在解析中，请耐心等待。");
+    const children = React.createElement(ParseProgress, {
+      title: ui("正在解析 DWG 文件..."), percent: 64, slowHint, onCancel: () => {},
+    });
+    const html = renderToStaticMarkup(React.createElement(I18nProvider, { children }));
+    expect(html).toContain('aria-valuenow="64"');
+    expect(html).toContain(slowHint);
+    expect(html).toContain("<button");
+    if (lang !== "zh") expect(html).not.toMatch(/图纸仍在解析中|正在解析 DWG 文件|取消/);
   }
 });
