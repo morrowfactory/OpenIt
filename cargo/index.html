@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Open Cargo Planner</title>
+<title>装柜助手</title>
 <link rel="stylesheet" href="/cargo/assets/workbench.css?v=2">
 <link rel="stylesheet" href="/cargo/assets/product-list.css?v=2">
 <link rel="stylesheet" href="/cargo/assets/suite.css?v=3">
 <script src="/releases/language.js"></script>
-<script src="/cargo/assets/messages.js"></script>
-<script src="/cargo/assets/locale.js"></script>
+<script src="/cargo/assets/messages.js?v=2"></script>
+<script src="/cargo/assets/locale.js?v=2"></script>
 <script>
   function openLegacyCargoReleases() {
     if (location.hash === '#cargo-releases') location.replace('/cargo/releases/');
@@ -22,11 +22,11 @@
 <nav class="suite" aria-label="OpenIt">
   <a class="suite-logo" href="/">OpenIt</a>
   <a href="/">零件云图</a>
-  <a href="/cargo/" aria-current="page">Open Cargo</a>
+  <a href="/cargo/" aria-current="page">装柜助手</a>
   <div class="suite-account"><select id="cargoLanguage" aria-label="语言" translate="no"></select><a href="/parts">3D 零件库</a><a href="/help">帮助</a></div>
 </nav>
 <header class="topbar">
-  <a class="brand" href="/" aria-label="返回主页"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="M6 8v8m4-8v8m4-8v8m4-8v8"/></svg>Open Cargo Planner</a>
+  <a class="brand" href="/" aria-label="返回主页"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="M6 8v8m4-8v8m4-8v8m4-8v8"/></svg>装柜助手</a>
   <nav aria-label="装柜工作台" class="tabs">
     <button data-tab="overview" aria-pressed="true">方案总览</button>
     <button id="compareTab" data-tab="compare" hidden aria-pressed="false" disabled>方案对比</button>
@@ -52,19 +52,19 @@
       <div id="productBody"></div>
     </section>
     <section class="card">
-      <div class="cardhead"><h2>装载条件</h2><div class="mode"><button class="active" data-mode="loose">散装</button><button data-mode="pallet">托盘装载</button></div></div>
+      <div class="cardhead"><h2>装载条件</h2><div class="mode"><button class="active" data-mode="loose">散箱装载</button><button data-mode="pallet">托盘装载</button></div></div>
       <div class="settings" id="loadSettings">
         <div class="cabinet-row full">
-<div class="field"><label for="container">柜型 · 内尺寸 mm</label><select id="container"><option value="20GP">20GP · 5898 × 2352 × 2393</option><option value="40GP">40GP · 12032 × 2352 × 2393</option><option value="40HQ" selected>40HQ · 12032 × 2352 × 2698</option></select></div>
+<div class="field"><label for="container">柜型 · 柜内尺寸 mm</label><select id="container"><option value="20GP">20GP · 5898 × 2352 × 2393</option><option value="40GP">40GP · 12032 × 2352 × 2393</option><option value="40HQ" selected>40HQ · 12032 × 2352 × 2698</option></select></div>
 <div class="field"><label for="containerQty">柜数</label><input id="containerQty" type="number" value="1" min="1" max="20"></div>
         </div>
 <div class="field full" id="looseGapField"><label for="looseCargoMaxGap">散箱允许最大空隙（mm）</label><input id="looseCargoMaxGap" type="number" value="50" min="0" max="10000"></div>
 <div id="palletFields" class="full hidden">
   <div class="dims common">
-    <div class="field"><label for="palletL">主托长 mm</label><input id="palletL" type="number" value="1200" min="1" max="50000"></div>
-    <div class="field"><label for="palletW">主托宽 mm</label><input id="palletW" type="number" value="1000" min="1" max="50000"></div>
-    <div class="field"><label for="palletH">含托限高 mm</label><input id="palletH" type="number" value="1800" min="1" max="50000"></div>
-    <div class="field"><label for="palletQty">主托库存</label><input id="palletQty" type="number" value="20" min="1" max="10000"></div>
+    <div class="field"><label for="palletL">主托盘长度 mm</label><input id="palletL" type="number" value="1200" min="1" max="50000"></div>
+    <div class="field"><label for="palletW">主托盘宽度 mm</label><input id="palletW" type="number" value="1000" min="1" max="50000"></div>
+    <div class="field"><label for="palletH">含托最大高度 mm</label><input id="palletH" type="number" value="1800" min="1" max="50000"></div>
+    <div class="field"><label for="palletQty">主托盘库存</label><input id="palletQty" type="number" value="20" min="1" max="10000"></div>
   </div>
   <div id="topOffPanel">
     <div class="inline"><strong>柜内顶部补装</strong>
@@ -77,7 +77,7 @@
       <details id="supplementSettings">
         <summary id="topOffSummary">补装条件与权限</summary>
       <div class="dims">
-        <div class="field"><label for="topOffClearanceMm">柜顶预留（mm）</label><input id="topOffClearanceMm" type="number" value="200" min="0" max="5000"></div>
+        <div class="field"><label for="topOffClearanceMm">柜顶预留净空（mm）</label><input id="topOffClearanceMm" type="number" value="200" min="0" max="5000"></div>
         <div class="field"><label for="topOffMaxBoxKg">补箱单重上限（kg）</label><input id="topOffMaxBoxKg" type="number" value="10" min="0" max="100000" step="any"></div>
         <div class="field"><label for="topOffMaxLayers">补装层数上限（0 自动）</label><input id="topOffMaxLayers" type="number" value="0" min="0" max="99"></div>
         <label id="topOffMixedLabel"><input id="topOffMixed" type="checkbox" checked>允许同组不同款补装</label>
@@ -109,10 +109,10 @@
       </div>
       <div id="palletAlternatives"></div>
     </div>
-    <div class="field"><label for="palletThickness">托盘底板厚度（mm）</label><input id="palletThickness" type="number" value="144" min="1" max="2000"></div>
-    <div class="field"><label for="palletGap">托盘最小净间距（mm）</label><input id="palletGap" type="number" value="50" min="50" max="10000"></div>
+    <div class="field"><label for="palletThickness">空托盘高度（mm）</label><input id="palletThickness" type="number" value="144" min="1" max="2000"></div>
+    <div class="field"><label for="palletGap">托盘间最小净距（mm）</label><input id="palletGap" type="number" value="50" min="50" max="10000"></div>
     <div class="field"><label for="palletEmptyKg">托盘自重（kg）</label><input id="palletEmptyKg" type="number" min="0" max="100000" step="any" placeholder="未填写，未校验"></div>
-    <div class="field"><label for="palletMaxLoadKg">托盘额定载重（kg）</label><input id="palletMaxLoadKg" type="number" min="1" max="100000" step="any" placeholder="未填写，未校验"></div>
+    <div class="field"><label for="palletMaxLoadKg">托盘额定载荷（kg）</label><input id="palletMaxLoadKg" type="number" min="1" max="100000" step="any" placeholder="未填写，未校验"></div>
     <div class="field"><label for="palletPackingMode">托盘码放模式</label><select id="palletPackingMode"><option value="single-sku">每托仅限同款</option><option value="mixed-max" selected>允许同组多款混装</option></select></div>
     <div class="field"><label for="allowLooseCargo">尾数散箱</label><select id="allowLooseCargo"><option value="true" selected>允许不满层</option><option value="false">仅同款同向整层</option></select></div>
     <div class="field"><label for="palletEdgeMm">托盘每边留空（mm）</label><input id="palletEdgeMm" type="number" value="0" min="0" max="10000"></div>
@@ -120,7 +120,7 @@
     <div class="field"><label for="palletForkEntry">进叉方向</label><select id="palletForkEntry"><option value="both">长短边均可</option><option value="short">从短边进叉</option><option value="long">从长边进叉</option></select></div>
     <div class="field"><label for="palletConservative">现场保守模式</label><select id="palletConservative"><option value="false">关闭 · 按原设置</option><option value="true">开启 · 正放留边</option></select></div>
     <div class="field"><label for="palletAllowStack">整托叠放</label><select id="palletAllowStack"><option value="false">禁止叠托</option><option value="true">允许两层叠托</option></select></div>
-    <div class="field"><label for="palletMaxTopKg">整托顶部承重（kg）</label><input id="palletMaxTopKg" type="number" min="0" max="100000" step="any" placeholder="叠托必填，补装选填"></div>
+    <div class="field"><label for="palletMaxTopKg">整托顶部允许承重（kg）</label><input id="palletMaxTopKg" type="number" min="0" max="100000" step="any" placeholder="叠托必填，补装选填"></div>
   </div>
   <div class="sub" id="palletHint" role="status"></div>
   </div>
@@ -203,7 +203,7 @@
   <a href="/cargo/releases/" target="_blank" rel="noopener noreferrer">发布日志 <span aria-hidden="true">↗</span></a>
 </footer>
 <script src="/cargo/assets/index-D5jndoPs.js?v=workbench-1"></script>
-<script src="/cargo/assets/product-list.js?v=1"></script>
+<script src="/cargo/assets/product-list.js?v=2"></script>
 <script>
 const cargoEl=id=>document.getElementById(id);
 const cargoPanelLimits={left:344,right:552,splitter:14,defaultRatio:.32,breakpoint:941};
@@ -428,7 +428,7 @@ function topOffFromForm(){
 }
 function palletSafetyFromForm(){
   const heightMm=optionalLimit('palletThickness',1,2000);
-  if(heightMm===null)throw new Error('请填写托盘底板厚度。');
+  if(heightMm===null)throw new Error('请填写空托盘高度。');
   const topOff=topOffFromForm();
   const alternatives=[];
   if(mode==='pallet'){
@@ -483,7 +483,7 @@ function cargoInputFromForm(){
     }
     const stockError=palletStockError(pallet);
     if(stockError)throw new Error(stockError);
-    if(pallet.heightMm>=pallet.maxH)throw new Error('托盘底板厚度必须小于含托最大高度。');
+    if(pallet.heightMm>=pallet.maxH)throw new Error('空托盘高度必须小于含托最大高度。');
   }
   return input;
 }

@@ -49,7 +49,27 @@ test('装柜结果、校验提示和外部产品名称分开处理', () => {
   assert.equal(window.cargoText('产品甲 · 12 箱'), '产品甲 · 12 boxes');
   assert.equal(window.cargoText('订单'), '订单');
   assert.equal(window.cargoText(12), 12);
+  assert.equal(window.cargoText('第 3 / 12 步 · 第 3 托就位'), 'Step 3 / 12 · Position pallet 3');
+  assert.equal(window.cargoText('第 1、2 列'), 'Columns 1, 2');
+  assert.equal(window.cargoText('装柜助手 · 装柜方案'), 'Open Cargo · Container load plan');
+  assert.equal(window.cargoText('主托盘长度 mm'), 'Pallet length mm');
+  assert.equal(window.cargoText('空托盘高度（mm）'), 'Empty pallet height (mm)');
+  assert.equal(window.cargoText('比当前多装 4 箱'), 'Additional boxes vs. current plan: 4 boxes');
   assert.doesNotMatch(window.cargoText('请先确认柜门净高、进叉余量和承重。'), /\p{Script=Han}/u);
   window.openItLocale.index = -1;
   assert.equal(window.cargoText('使用柜数'), '使用柜数');
+});
+
+test('中文产品名、装柜和制图术语跨页面一致', () => {
+  const planner = read('cargo/index.html');
+  assert.match(planner, /<title>装柜助手<\/title>/);
+  for (const file of ['cargo/index.html', 'cargo/releases/index.html', 'client/public/releases/index.html']) {
+    assert.match(read(file), /装柜助手/);
+    assert.doesNotMatch(read(file), /Open Cargo/);
+  }
+  assert.deepEqual([...cargoMessages['装柜助手']], labels['装柜助手']);
+  assert.deepEqual([...cargoMessages['载重']], ['Payload', 'Carga útil', 'Charge utile', 'Грузоподъёмность', '最大積載重量', 'Nutzlast', 'الحمولة النافعة']);
+  for (const values of Object.values(cargoMessages)) assert.doesNotMatch(values[4], /充電|クリーニング|支払い/);
+  assert.equal(labels['图层'][2], 'Calques');
+  assert.deepEqual(labels['顶点'], labels['顶点数']);
 });

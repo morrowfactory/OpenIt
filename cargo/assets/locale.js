@@ -9,7 +9,8 @@
     .map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const punctuation = { '，': ', ', '。': '. ', '；': '; ', '：': ': ', '（': ' (', '）': ')',
     '「': '“', '」': '”', '！': '!', '？': '?', '、': ', ' };
-  const pattern = new RegExp([...phrases, ...Object.keys(punctuation)].join('|'), 'gu');
+  const numbered = '第 (\\d+(?: / \\d+|(?:、\\d+)+)?) (?:托就位|托|步|列)';
+  const pattern = new RegExp([numbered, ...phrases, ...Object.keys(punctuation)].join('|'), 'gu');
 
   function translate(text) {
     const { index, language } = window.openItLocale;
@@ -24,8 +25,13 @@
         protectedRanges.push([pos, pos + token.length]);
       }
     }
-    return text.replace(pattern, (key, offset) => {
+    return text.replace(pattern, (key, number, offset) => {
       if (protectedRanges.some(([a,b]) => a < offset + key.length && b > offset)) return key;
+      if (number) {
+        const template = messages[key.replace(number, '{n}')][index];
+        const separator = language === 'ja' ? '、' : language === 'ar' ? '، ' : ', ';
+        return template.replace('{n}', number.replaceAll('、', separator));
+      }
       if (key in punctuation) return language === "ja" ? key : punctuation[key];
       const word = messages[key][index];
       if (language === 'ja') return word;
@@ -62,7 +68,7 @@
 
   window.cargoText = translate;
   window.localizeCargo = localize;
-  document.title = 'Open Cargo Planner · 装柜方案';
+  document.title = '装柜助手 · 装柜方案';
   localize(document.querySelector('title'));
   new MutationObserver(records => {
     for (const record of records) {
