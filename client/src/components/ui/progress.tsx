@@ -20,8 +20,10 @@ function Progress({
     >
       <ProgressPrimitive.Indicator
         data-slot="progress-indicator"
-        className="bg-primary h-full w-full flex-1 transition-all"
-        style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
+        className={cn("bg-primary h-full rounded-full", value == null
+          ? "w-1/3 mr-auto ml-0 motion-safe:animate-[progress-sweep_1.4s_ease-in-out_infinite_alternate] motion-reduce:w-full motion-reduce:opacity-40"
+          : "w-full motion-safe:transition-transform")}
+        style={value == null ? undefined : { transform: `translateX(-${100 - value}%)` }}
       />
     </ProgressPrimitive.Root>
   );

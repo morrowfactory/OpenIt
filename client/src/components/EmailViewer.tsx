@@ -1,3 +1,4 @@
+import ParseProgress from "./ParseProgress";
 import { ui, uiError } from "@/i18n/ui";
 import { useState, useEffect, useRef } from "react";
 import { Mail, User, Users, Calendar, Paperclip, FileText, AlertCircle } from "lucide-react";
@@ -200,11 +201,8 @@ export default function EmailViewer({ file, onInfo }: EmailViewerProps) {
 
   if (loading) {
     return (
-      <div className="w-full h-full flex items-center justify-center" style={{ minHeight: "400px" }}>
-        <div className="text-center">
-          <div className="w-10 h-10 rounded-full border-3 border-primary/30 border-t-primary animate-spin mx-auto mb-4" />
-          <p className="text-sm text-muted-foreground">{ui("正在解析邮件文件...")}</p>
-        </div>
+      <div className="flex h-full min-h-64 items-center bg-muted/30 p-5">
+        <ParseProgress size={file.size} title={ui("正在解析邮件文件...")} />
       </div>
     );
   }

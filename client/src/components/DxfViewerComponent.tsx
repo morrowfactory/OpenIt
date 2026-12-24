@@ -1,20 +1,24 @@
 import { ui, uiError } from "@/i18n/ui";
 import { useEffect, useRef, useCallback, useState } from "react";
 import { Color } from "three";
+import ParseProgress from "./ParseProgress";
 
 interface DxfViewerComponentProps {
   fileUrl: string | null;
+  fileSize?: number;
   className?: string;
 }
 
 export default function DxfViewerComponent({
   fileUrl,
+  fileSize,
   className,
 }: DxfViewerComponentProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState<string>("");
+  const [download, setDownload] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [layerCount, setLayerCount] = useState(0);
 
@@ -43,7 +47,7 @@ export default function DxfViewerComponent({
     const loadDxf = async () => {
       setIsLoading(true);
       setError(null);
-      setProgress(ui("正在初始化 DXF 渲染引擎..."));
+      setProgress("正在初始化 DXF 渲染引擎...");
 
       try {
         // Dynamic import to avoid SSR issues
@@ -83,7 +87,7 @@ export default function DxfViewerComponent({
         });
 
         // Load DXF file
-        setProgress(ui("正在加载 DXF 文件..."));
+        setProgress("正在加载 DXF 文件...");
         await viewer.Load({
           url: fileUrl,
           fonts: [],
@@ -95,23 +99,19 @@ export default function DxfViewerComponent({
             if (cancelled) return;
             switch (phase) {
               case "fetch":
-                if (totalSize > 0) {
-                  const pct = Math.round((processedSize / totalSize) * 100);
-                  setProgress(`${ui("正在下载文件... ")}${pct}%`);
-                } else {
-                  setProgress(
-                    `${ui("正在下载文件... ")}${(processedSize / 1024).toFixed(0)} KB`
-                  );
-                }
+                setProgress("正在下载文件...");
+                setDownload(totalSize > 0
+                  ? Math.round((processedSize / totalSize) * 100) + "%"
+                  : (processedSize / 1024).toFixed(0) + " KB");
                 break;
               case "parse":
-                setProgress(ui("正在解析 DXF 数据..."));
+                setProgress("正在解析 DXF 数据...");
                 break;
               case "prepare":
-                setProgress(ui("正在准备渲染场景..."));
+                setProgress("正在准备渲染场景...");
                 break;
               case "font":
-                setProgress(ui("正在加载字体..."));
+                setProgress("正在加载字体...");
                 break;
             }
           },
@@ -151,11 +151,8 @@ export default function DxfViewerComponent({
 
       {/* Loading overlay */}
       {isLoading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm z-10">
-          <div className="relative mb-6">
-            <div className="w-16 h-16 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
-          </div>
-          <p className="text-sm font-medium text-foreground">{progress}</p>
+        <div className="absolute inset-0 flex items-center bg-background/95 p-5 z-10">
+          <ParseProgress size={fileSize} title={ui(progress) + (progress === "正在下载文件..." ? " " + download : "")} />
         </div>
       )}
 

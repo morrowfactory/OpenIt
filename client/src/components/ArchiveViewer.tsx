@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { Archive, Download, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import ParseProgress from "./ParseProgress";
 
 interface ArchiveViewerProps {
   file?: File;
@@ -458,7 +459,7 @@ export function ArchiveViewer({ file, s3Url }: ArchiveViewerProps) {
       <div className="flex-1 overflow-auto p-3">
         {loading ? (
           <div className="text-center text-sm text-muted-foreground py-8">
-            {ui("正在解析压缩包...")}
+            <ParseProgress size={file?.size} title={ui("正在解析压缩包...")} />
           </div>
         ) : filteredFiles.length === 0 && searchQuery ? (
           <div className="text-center text-sm text-muted-foreground py-8">

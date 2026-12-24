@@ -1,8 +1,8 @@
 import { ui, uiError } from "@/i18n/ui";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import ThreeViewer, { type ParsedMeshData } from "@/components/ThreeViewer";
 import { parseFile } from "@/lib/fileParser";
-import { Loader2 } from "lucide-react";
+import ParseProgress, { type BatchProgress } from "./ParseProgress";
 
 interface StepPreviewProps {
   fileUrl: string;
@@ -20,32 +20,37 @@ export default function StepPreview({ fileUrl, fileName, fileExt, className }: S
   const [status, setStatus] = useState<"loading" | "parsing" | "ready" | "error">("loading");
   const [errorMsg, setErrorMsg] = useState("");
   const [parseInfo, setParseInfo] = useState<{ meshCount: number; vertexCount: number; parseTime: number } | null>(null);
-  const loadedUrlRef = useRef<string | null>(null);
+  const [fileSize, setFileSize] = useState(0);
+  const [batches, setBatches] = useState<BatchProgress>();
 
   useEffect(() => {
-    if (!fileUrl || loadedUrlRef.current === fileUrl) return;
-    loadedUrlRef.current = fileUrl;
-
-    let cancelled = false;
+    if (!fileUrl) return;
+    const job = new AbortController();
+    const { signal } = job;
 
     async function load() {
       try {
         setStatus("loading");
+        setBatches(undefined);
+        setFileSize(0);
         setMeshData(null);
         setErrorMsg("");
 
         // Fetch file from S3
-        const response = await fetch(fileUrl);
+        const response = await fetch(fileUrl, { signal });
         if (!response.ok) throw new Error(`${ui("下载失败: ")}${response.status}`);
         const blob = await response.blob();
         const file = new File([blob], fileName || `model.${fileExt}`);
 
-        if (cancelled) return;
+        if (signal.aborted) return;
+        setFileSize(file.size);
         setStatus("parsing");
 
         // Parse with WASM
-        const { data, parseTime } = await parseFile(file);
-        if (cancelled) return;
+        const { data, parseTime } = await parseFile(file, "standard", {
+          signal, onProgress: (current, total) => setBatches({ current, total }),
+        });
+        if (signal.aborted) return;
 
         let totalVerts = 0;
         data.meshes.forEach((m) => {
@@ -56,7 +61,7 @@ export default function StepPreview({ fileUrl, fileName, fileExt, className }: S
         setParseInfo({ meshCount: data.meshes.length, vertexCount: totalVerts, parseTime });
         setStatus("ready");
       } catch (err: any) {
-        if (cancelled) return;
+        if (signal.aborted) return;
         console.error("[StepPreview] Error:", err);
         setErrorMsg(uiError(err.message) || ui("加载失败"));
         setStatus("error");
@@ -64,18 +69,16 @@ export default function StepPreview({ fileUrl, fileName, fileExt, className }: S
     }
 
     load();
-    return () => { cancelled = true; };
+    return () => job.abort();
   }, [fileUrl, fileName, fileExt]);
 
   return (
     <div className={`relative w-full h-full ${className || ""}`}>
       {/* Loading / Parsing overlay */}
       {(status === "loading" || status === "parsing") && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm z-10">
-          <Loader2 className="w-8 h-8 animate-spin text-blue-500 mb-3" />
-          <p className="text-sm text-muted-foreground">
-            {status === "loading" ? ui("正在下载 3D 模型...") : ui("正在解析 3D 模型（首次加载需初始化 WASM 引擎）...")}
-          </p>
+        <div className="absolute inset-0 z-10 flex items-center bg-background/95 p-5">
+          <ParseProgress size={fileSize} batches={batches}
+            title={status === "loading" ? ui("正在下载文件...") : ui("正在解析 3D 模型...")} />
         </div>
       )}
 

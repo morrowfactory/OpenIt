@@ -1,3 +1,4 @@
+import ParseProgress from "./ParseProgress";
 import { ui, uiError } from "@/i18n/ui";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { Table, Search, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
@@ -221,9 +222,8 @@ export default function CsvViewer({ file, onInfo }: CsvViewerProps) {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-full min-h-[400px] bg-muted/20">
-        <div className="w-12 h-12 rounded-full border-4 border-primary/20 border-t-primary animate-spin mb-4" />
-        <p className="text-sm text-muted-foreground">{ui("正在解析 CSV 文件...")}</p>
+      <div className="flex h-full min-h-64 items-center bg-muted/30 p-5">
+        <ParseProgress size={file.size} title={ui("正在解析 CSV 文件...")} />
       </div>
     );
   }
