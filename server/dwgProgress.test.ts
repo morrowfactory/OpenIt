@@ -41,6 +41,7 @@ function load(signal: AbortSignal, progress = vi.fn()) {
 
 afterEach(() => {
   registry.unregister(AcDbFileType.DWG);
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -123,4 +124,35 @@ it("新解析器不兼容时回退，真实转换进度不倒退、不提前报�
     [32, false],
     [64, false],
   ]);
+});
+
+it("慢速首次加载引擎不占用小图纸的解析超时，加载后重新计时", async () => {
+  vi.useFakeTimers();
+  const terminate = vi.fn();
+  vi.stubGlobal(
+    "Worker",
+    class {
+      onmessage!: (event: MessageEvent) => void;
+      terminate = terminate;
+      postMessage({ id }: { id: string }) {
+        setTimeout(
+          () =>
+            this.onmessage(
+              new MessageEvent("message", { data: { id, ready: true } })
+            ),
+          45_000
+        );
+      }
+    }
+  );
+  const report = vi.fn();
+  const pending = expect(
+    load(new AbortController().signal, report)
+  ).rejects.toThrow("timed out");
+  await vi.advanceTimersByTimeAsync(45_000);
+  expect(terminate).not.toHaveBeenCalled();
+  expect(report).toHaveBeenCalledWith(undefined, false);
+  await vi.advanceTimersByTimeAsync(31_001);
+  await pending;
+  expect(terminate).toHaveBeenCalledTimes(1);
 });

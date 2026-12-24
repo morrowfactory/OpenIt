@@ -7,7 +7,7 @@ import {
 } from "@mlightcad/data-model";
 import { preserveDwgIndent } from "./dwgTextLayout";
 
-export const DWG_WORKER_URL = "/assets/vendor/v1/dwg/1/geometry-worker.js";
+export const DWG_WORKER_URL = "/assets/vendor/v1/dwg/2/geometry-worker.js";
 const legacyWorker = "/assets/libredwg-parser-worker.js";
 type DwgResult = AcDbParsingTaskResult<unknown> & {
   model3d?: import("./dwgGeometry").DwgPreview;
@@ -31,14 +31,15 @@ async function parseDwg(
     return await new Promise<DwgResult>((resolve, reject) => {
       abort = () => reject(signal.reason);
       signal.addEventListener("abort", abort, { once: true });
-      const restartTimeout = () => {
+      const restartTimeout = (limit = timeout) => {
         clearTimeout(timer);
         timer = setTimeout(
           () => reject(new Error("DWG parser timed out")),
-          timeout
+          limit
         );
       };
-      restartTimeout();
+      // A cold engine download is independent of the drawing size.
+      restartTimeout(120_000);
       worker.onerror = event =>
         reject(new Error(event.message || "DWG worker failed"));
       worker.onmessageerror = () =>
@@ -46,7 +47,10 @@ async function parseDwg(
       let previous = -1;
       worker.onmessage = ({ data }) => {
         if (data?.id !== "dwg" || signal.aborted) return;
-        if (typeof data.progress === "number") {
+        if (data.ready) {
+          restartTimeout();
+          report(undefined, false);
+        } else if (typeof data.progress === "number") {
           const percent = Math.floor(data.progress);
           if (percent > previous && percent <= 100) {
             previous = percent;
