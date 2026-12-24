@@ -1,5 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { createRequire, findPackageJSON } from "node:module";
 import { buildSync } from "esbuild";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -51,6 +52,17 @@ describe("self-hosted CAD viewer assets", () => {
     expect(syncScript).not.toMatch(
       /arial\.woff|simhei\.woff|simsun\.woff|simkai\.woff/
     );
+  });
+
+  it("DWG 线程与引擎使用同一版本目录，并附带完整 GPLv3 许可文本", () => {
+    const sync = read("scripts/sync-viewer-assets.mjs");
+    const dir = sync.match(/const dwgDir = "(dwg\/\d+)"/)?.[1];
+    expect(read("client/src/lib/dwgProgress.ts")).toContain(`/assets/vendor/v1/${dir}/geometry-worker.js`);
+    const model = createRequire(import.meta.url).resolve("@mlightcad/data-model");
+    const dxf = findPackageJSON("@mlightcad/dxf-json", model)!;
+    const license = readFileSync(path.join(path.dirname(dxf), "LICENSE"), "utf8");
+    expect(license).toContain("Version 3, 29 June 2007");
+    expect(license).toContain("END OF TERMS AND CONDITIONS");
   });
 });
 

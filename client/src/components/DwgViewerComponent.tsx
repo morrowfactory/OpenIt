@@ -6,8 +6,10 @@ import {
   forwardRef,
   useImperativeHandle,
 } from "react";
-import { preserveDwgIndent } from "@/lib/dwgTextLayout";
+import { DWG_WORKER_URL, openDwg } from "@/lib/dwgProgress";
 import ParseProgress from "./ParseProgress";
+import ThreeViewer, { type ThreeViewerHandle } from "./ThreeViewer";
+import type { DwgPreview } from "@/lib/dwgGeometry";
 import {
   CAD_DATA_BASE_URL,
   CAD_OPEN_SOURCE_FONT_MAPPING,
@@ -21,7 +23,12 @@ interface DwgViewerComponentProps {
   fileBuffer: ArrayBuffer | null;
   fileName?: string;
   className?: string;
-  onParsed?: (info: { entityCount: number; layerCount: number }) => void;
+  onParsed?: (info: {
+    entityCount: number;
+    layerCount: number;
+    has3d: boolean;
+  }) => void;
+  onCancel: () => void;
 }
 
 /**
@@ -50,28 +57,24 @@ function hideCadViewerUI(container: HTMLElement) {
   container.appendChild(style);
 }
 
-/**
- * We keep a module-level reference to the AcApDocManager module so we don't
- * need to dynamic-import it again during cleanup.
- */
-let cachedModule: any = null;
+let disposing: Promise<void> | undefined;
 
 /**
  * Properly destroy the singleton AcApDocManager instance.
  * The library's destroy() is async and sets _instance = undefined internally.
  * We must await it before creating a new instance.
  */
-async function destroySingleton(): Promise<void> {
-  if (!cachedModule) return;
-  const { AcApDocManager } = cachedModule;
-  const inst = (AcApDocManager as any)._instance;
-  if (inst) {
-    try {
-      await inst.destroy(); // async — sets AcApDocManager._instance = undefined
-    } catch {
-      // If destroy fails, force-clear the singleton reference
-      (AcApDocManager as any)._instance = undefined;
-    }
+async function destroySingleton(
+  manager: import("@mlightcad/cad-simple-viewer").AcApDocManager
+) {
+  try {
+    manager.curView.stopAnimationLoop();
+    manager.curView.clear();
+    await manager.destroy();
+  } catch (error) {
+    console.warn("DWG viewer cleanup failed", error);
+    const owner = manager.constructor as { _instance?: typeof manager };
+    if (owner._instance === manager) owner._instance = undefined;
   }
 }
 
@@ -111,18 +114,25 @@ function patchGetContextForPreserveBuffer(): () => void {
 
 const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
   function DwgViewerComponent(
-    { fileBuffer, fileName, className, onParsed },
+    { fileBuffer, fileName, className, onParsed, onCancel },
     ref
   ) {
     const containerRef = useRef<HTMLDivElement>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [progress, setProgress] = useState("");
+    const [size, setSize] = useState(0);
+    const [percent, setPercent] = useState<number>();
+    const [slow, setSlow] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [isReady, setIsReady] = useState(false);
+    const [preview, setPreview] = useState<DwgPreview>();
+    const [three, setThree] = useState(false);
+    const threeRef = useRef<ThreeViewerHandle>(null);
 
     // Expose captureScreenshot method via ref
     useImperativeHandle(ref, () => ({
       captureScreenshot: async () => {
+        if (threeRef.current) return threeRef.current.captureScreenshot();
         const container = containerRef.current;
         if (!container) return null;
 
@@ -226,33 +236,37 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
     useEffect(() => {
       if (!fileBuffer || !containerRef.current) return;
 
-      let cancelled = false;
+      const job = new AbortController();
+      const { signal } = job;
+      let manager:
+        import("@mlightcad/cad-simple-viewer").AcApDocManager | undefined;
+      const timer = window.setTimeout(() => setSlow(true), 5000);
       let unpatchGetContext: (() => void) | null = null;
 
       const loadDwg = async () => {
         setIsLoading(true);
+        setSize(fileBuffer.byteLength);
+        setSlow(false);
+        setPercent(undefined);
         setError(null);
         setIsReady(false);
+        setThree(false);
+        setPreview(undefined);
         setProgress("正在初始化 CAD 查看器...");
 
         try {
           setProgress("正在加载 CAD 引擎...");
           const mod = await import("@mlightcad/cad-simple-viewer");
-          cachedModule = mod;
           const { AcApDocManager, AcApSettingManager } = mod;
 
-          if (cancelled) return;
+          if (signal.aborted) return;
 
           setProgress("正在初始化渲染引擎...");
 
           const currentContainer = containerRef.current!;
 
-          // Always destroy any existing singleton first, then create fresh.
-          if ((AcApDocManager as any)._instance) {
-            await destroySingleton();
-          }
-
-          if (cancelled) return;
+          if (disposing) await disposing;
+          if (signal.aborted) return;
 
           // Clear any leftover DOM content from a previous instance
           currentContainer
@@ -271,11 +285,12 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
             autoResize: true,
             baseUrl: CAD_DATA_BASE_URL,
             webworkerFileUrls: {
-              dwgParser: "/assets/libredwg-parser-worker.js",
+              dwgParser: DWG_WORKER_URL,
               dxfParser: "/assets/dxf-parser-worker.js",
               mtextRender: "/assets/mtext-renderer-worker.js",
             },
           });
+          manager = AcApDocManager.instance;
 
           // Hide cad-simple-viewer's built-in progress/UI immediately after instance creation
           // to prevent its "Parsing blocks" spinner from overlapping with our own loading overlay
@@ -289,49 +304,55 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
             unpatchGetContext = null;
           }
 
-          if (cancelled) return;
-
           setProgress("正在解析 DWG 文件...");
 
-          const options = {
-            minimumChunkSize: 1000,
-            readOnly: true,
+          const reportProgress = (
+            value: number | undefined,
+            extracting: boolean
+          ) => {
+            setProgress(
+              extracting
+                ? "正在提取 DWG 三维模型..."
+                : value === undefined
+                  ? "正在解析 DWG 文件..."
+                  : "正在绘制 DWG 图纸..."
+            );
+            setPercent(value);
           };
+          let model: DwgPreview | undefined;
+          const success = await openDwg(
+            manager,
+            fileName || "drawing.dwg",
+            fileBuffer,
+            signal,
+            reportProgress,
+            result => {
+              model = result.model3d;
+            }
+          );
 
-          const manager = AcApDocManager.instance;
-          const appended = manager.curDocument.database.events.entityAppended;
-          appended.addEventListener(preserveDwgIndent);
-          const success = await manager
-            .openDocument(fileName || "drawing.dwg", fileBuffer, options)
-            .finally(() => appended.removeEventListener(preserveDwgIndent));
-
-          if (cancelled) return;
+          if (signal.aborted) return;
 
           if (success) {
+            setPreview(model);
+            setThree(!!model?.startIn3d);
             setIsReady(true);
             setIsLoading(false);
             setProgress("");
 
-            // Try to get entity/layer info
-            try {
-              const doc = AcApDocManager.instance.curDocument;
-              if (doc && onParsed) {
-                const db = doc.database as any;
-                const entityCount =
-                  db?.modelSpace?.length ?? db?.getModelSpace?.()?.length ?? 0;
-                const layerCount =
-                  db?.layerTable?.length ?? db?.getLayerTable?.()?.length ?? 0;
-                onParsed({ entityCount, layerCount });
-              }
-            } catch {
-              if (onParsed) {
-                onParsed({ entityCount: 0, layerCount: 0 });
-              }
-            }
+            const { blockTable, layerTable } =
+              manager.curDocument.database.tables;
+            onParsed?.({
+              entityCount:
+                blockTable.modelSpace.newIterator().count +
+                (model?.entities ?? 0),
+              layerCount: layerTable.numEntries,
+              has3d: !!model?.entities,
+            });
 
             // Zoom to fit after rendering completes, then set pan mode
             setTimeout(() => {
-              if (!cancelled) {
+              if (!signal.aborted) {
                 try {
                   AcApDocManager.instance?.curView?.zoomToFitDrawing();
                 } catch {
@@ -363,13 +384,17 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
             );
           }
         } catch (err: any) {
-          if (!cancelled) {
+          if (!signal.aborted) {
             console.error("DWG load error:", err);
-            setError(uiError(err.message) || ui("解析 DWG 文件失败，请确认文件格式正确"));
+            setError(
+              uiError(err.message) ||
+                ui("解析 DWG 文件失败，请确认文件格式正确")
+            );
             setIsLoading(false);
             setProgress("");
           }
         } finally {
+          window.clearTimeout(timer);
           // Ensure we always restore getContext even if an error occurs
           if (unpatchGetContext) {
             unpatchGetContext();
@@ -380,44 +405,74 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
       loadDwg();
 
       return () => {
-        cancelled = true;
+        window.clearTimeout(timer);
+        job.abort();
+        if (manager) disposing = destroySingleton(manager);
         if (unpatchGetContext) {
           unpatchGetContext();
         }
       };
     }, [fileBuffer, fileName]);
 
-    // Cleanup on unmount
-    useEffect(() => {
-      return () => {
-        destroySingleton();
-      };
-    }, []);
-
     return (
-      <div
-        className={`relative w-full h-full ${className || ""}`}
-        style={{ minHeight: "400px" }}
-      >
+      <div className={`relative w-full h-full ${className || ""}`}>
         {/* CAD Viewer Container */}
         <div
           ref={containerRef}
           className="w-full h-full"
           style={{
-            minHeight: "400px",
             background: "#1e1e2e",
           }}
         />
 
+        {isReady && !!preview?.entities && (
+          <>
+            {three && (
+              <div className="absolute inset-0 z-10" data-dwg-view="3d">
+                <ThreeViewer
+                  ref={threeRef}
+                  meshData={preview.mesh}
+                  dwg
+                  className="min-h-0!"
+                />
+              </div>
+            )}
+            <div
+              className="absolute start-3 top-3 z-20 flex gap-1 rounded-lg bg-background p-1 text-sm font-medium shadow-sm"
+              dir="ltr"
+            >
+              {["2D", "3D"].map(label => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={three === (label === "3D")}
+                  onClick={() => setThree(label === "3D")}
+                  className="min-h-10 min-w-12 rounded-md aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
         {/* Loading overlay */}
         {isLoading && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/95 p-5 z-10">
-            <ParseProgress size={fileBuffer?.byteLength} title={ui(progress)} />
-            {fileName && (
-              <p className="text-xs text-muted-foreground mt-2 max-w-full truncate">
-                {fileName}
-              </p>
-            )}
+          <div className="absolute inset-0 z-50 flex flex-col items-center overflow-y-auto bg-background/95 px-4 py-2">
+            <div className="my-auto w-full">
+              <ParseProgress
+                size={size}
+                title={ui(progress)}
+                percent={percent}
+                slowHint={slow ? ui("图纸仍在解析中，请耐心等待。") : undefined}
+                onCancel={onCancel}
+              />
+              {fileName && (
+                <p className="text-xs text-muted-foreground mt-2 max-w-full truncate text-center [@media(max-height:500px)]:hidden">
+                  {fileName}
+                </p>
+              )}
+            </div>
           </div>
         )}
 
@@ -433,8 +488,21 @@ const DwgViewerComponent = forwardRef<DwgViewerHandle, DwgViewerComponentProps>(
 
         {/* Hint */}
         {isReady && !isLoading && !error && (
-          <div className="absolute bottom-3 left-3 bg-background/80 backdrop-blur-sm px-3 py-1.5 rounded-md text-xs text-muted-foreground border shadow-sm z-10">
-            {ui("滚轮缩放 · 按住滚轮拖动平移")}
+          <div className="pointer-events-none absolute bottom-3 start-3 max-w-[calc(100%-24px)] bg-background/80 backdrop-blur-sm px-3 py-1.5 rounded-md text-xs text-muted-foreground border shadow-sm z-10">
+            {three
+              ? window.matchMedia("(pointer: coarse)").matches
+                ? ui("单指旋转 · 双指缩放或平移")
+                : ui("拖动旋转 · 滚轮缩放")
+              : window.matchMedia("(pointer: coarse)").matches
+                ? ui("单指拖动平移 · 双指捏合缩放")
+                : ui("滚轮缩放 · 按住滚轮拖动平移")}
+            {preview?.partial && (three || !preview.entities) && (
+              <p className="font-medium text-foreground">
+                {preview.entities
+                  ? ui("部分曲面为近似显示或仅显示轮廓")
+                  : ui("部分三维实体无法预览")}
+              </p>
+            )}
           </div>
         )}
       </div>

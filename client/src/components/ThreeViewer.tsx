@@ -17,6 +17,7 @@ export interface ThreeViewerHandle {
 
 interface ThreeViewerProps {
   meshData: ParsedMeshData | null;
+  dwg?: boolean;
   measuring?: boolean;
   onDistance?: (distance: number | null) => void;
   exploded?: boolean;
@@ -28,6 +29,7 @@ interface ThreeViewerProps {
 
 export interface ParsedMeshData {
   batched?: boolean;
+  lines?: Float32Array;
   meshes: Array<{
     name: string;
     color?: [number, number, number];
@@ -48,6 +50,7 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
   function ThreeViewer(
     {
       meshData,
+      dwg,
       className,
       selection,
       hidden,
@@ -59,6 +62,7 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
     ref
   ) {
     const bounds = useRef(new THREE.Box3());
+    const geometryGroup = useRef<THREE.Group | null>(null);
     const parts = useRef<
       THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]
     >([]);
@@ -76,7 +80,7 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
     const fit = useCallback(() => {
       const camera = cameraRef.current;
       const controls = controlsRef.current;
-      const group = parts.current[0]?.parent;
+      const group = geometryGroup.current;
       if (!camera || !controls || !group) return;
       const box = new THREE.Box3().setFromObject(group);
       const center = box.getCenter(new THREE.Vector3());
@@ -85,17 +89,30 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
       const floor = sceneRef.current!.getObjectByName("floor")!;
       floor.position.set(center.x, box.min.y - extent * 0.015, center.z);
       floor.scale.setScalar(extent / 130);
-      const distance = (extent * 1.85) / Math.min(1, camera.aspect);
+      const direction = dwg ? new THREE.Vector3(-0.64, 0.42, 0.82).normalize() : new THREE.Vector3(0.6, 0.5, 0.6);
+      let distance = (extent * 1.85) / Math.min(1, camera.aspect);
+      if (dwg) {
+        const right = new THREE.Vector3().crossVectors(camera.up, direction).normalize();
+        const up = new THREE.Vector3().crossVectors(direction, right);
+        const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        distance = extent * 0.5;
+        // Fit the projected corners including their depth on narrow phones.
+        for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+          const corner = new THREE.Vector3(x, y, z).multiply(size).multiplyScalar(0.5);
+          const span = Math.max(Math.abs(corner.dot(right)) / camera.aspect, Math.abs(corner.dot(up)));
+          distance = Math.max(distance, corner.dot(direction) + 1.13 * span / tan);
+        }
+      }
       controls.minDistance = extent * 0.005;
       controls.maxDistance = distance * 20;
       camera.near = extent * 0.0001;
       camera.far = controls.maxDistance * 2;
       camera.updateProjectionMatrix();
-      camera.position.set(0.6, 0.5, 0.6).multiplyScalar(distance).add(center);
+      camera.position.copy(direction).multiplyScalar(distance).add(center);
       controls.target.copy(center);
       controls.update();
       controls.saveState();
-    }, []);
+    }, [dwg]);
 
     useImperativeHandle(ref, () => ({
       resetView: () => controlsRef.current?.reset(),
@@ -305,8 +322,6 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
             "normal",
             new THREE.BufferAttribute(normals, 3)
           );
-        } else {
-          geometry.computeVertexNormals();
         }
 
         // Index
@@ -315,6 +330,8 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
           const indices = values instanceof Uint32Array ? values : new Uint32Array(values);
           geometry.setIndex(new THREE.BufferAttribute(indices, 1));
         }
+
+        if (!meshItem.attributes.normal) geometry.computeVertexNormals();
 
         // Material - use MeshStandardMaterial for better quality with PBR
         let color = 0xa5b6d0;
@@ -340,10 +357,23 @@ const ThreeViewer = forwardRef<ThreeViewerHandle, ThreeViewerProps>(
         group.add(mesh);
       });
 
+      let wire: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial> | undefined;
+      if (meshData.lines?.length) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.BufferAttribute(meshData.lines, 3));
+        wire = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+          color: 0x18345b, transparent: true, opacity: 0.55,
+        }));
+        group.add(wire);
+      }
+      geometryGroup.current = group;
       scene.add(group);
 
       bounds.current.setFromObject(group);
       return () => {
+        geometryGroup.current = null;
+        wire?.geometry.dispose();
+        wire?.material.dispose();
         scene.remove(group);
         for (const part of parts.current) {
           part.geometry.dispose();

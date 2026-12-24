@@ -7,6 +7,7 @@ export default defineConfig({
   root: templateRoot,
   resolve: {
     alias: {
+      "@dwg-acis": path.resolve(templateRoot, "node_modules/dwg-geometry/lib/acis/index.js"),
       "@": path.resolve(templateRoot, "client", "src"),
       "@shared": path.resolve(templateRoot, "shared"),
       "@assets": path.resolve(templateRoot, "attached_assets"),
